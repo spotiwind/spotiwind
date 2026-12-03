@@ -1,0 +1,2240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://qapxeecghcfddompvifm.supabase.co https://nominatim.openstreetmap.org; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spotiwind">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Spotiwind, tous tes spots sur une page</title>
+<meta name="description" content="Les prévisions et le vent en direct de tes spots favoris sur une seule page, des alertes selon tes seuils pour ne rater aucune session, et le plan à partager entre potes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* ===================================================================
+   Spotiwind — piste « carte marine »
+   Encre bleu nuit sur blanc, bleu d'estran pour grouper, un seul accent
+   (magenta des cartes marines) pour « ta session ». Les couleurs vives
+   sont réservées à l'échelle du vent. Une police : Atkinson Hyperlegible Next.
+   =================================================================== */
+:root{
+  --sea:#FFFFFF;        /* fond */
+  --flat:#EEF4F7;       /* estran : zones groupées */
+  --flat2:#F4F7F9;      /* cases pâles */
+  --ink:#14213D;        /* texte */
+  --sounding:#4A5A73;   /* texte secondaire (5,9:1 sur blanc) */
+  --isobath:#C9D6DF;    /* filets */
+  --isobath2:#AFC0CC;   /* bordures de champs */
+  --mag:#C2185B;        /* ta session, focus, lien actif */
+  --wa:#1E8E4E;         /* WhatsApp, version lisible sur blanc */
+  --danger:#B42318;
+  --r:8px;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif}
+a{color:var(--ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--mag)}
+b,strong{font-weight:700}
+h1,h2,h3{margin:0;line-height:1.15;font-weight:800}
+h1{font-size:32px}
+h2{font-size:24px}
+h3{font-size:18px;font-weight:700}
+p{margin:0}
+.muted{color:var(--sounding);font-size:14px}
+.err{color:var(--danger);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sec-t{font-size:24px;margin:40px 0 12px}
+:focus-visible{outline:2px solid var(--mag);outline-offset:3px}
+.num,.wc-w,.now-n,.kn,.frise td{font-variant-numeric:tabular-nums}
+
+/* Boutons et liens d'action */
+button,a.btn{font:700 15px "Atkinson Hyperlegible Next",system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--sea);color:var(--ink);text-decoration:none;cursor:pointer}
+button.primary,a.btn.primary,a.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+button.primary:hover,a.btn.primary:hover{background:#22325A;color:#fff}
+button:hover,a.btn:hover{color:var(--ink);background:var(--flat)}
+button.primary:hover{background:#22325A}
+button:disabled{opacity:.6;cursor:default}
+button.danger{border-color:var(--danger);color:var(--danger)}
+a.btn.wa{border-color:var(--wa);color:var(--wa)}
+a.btn.wa:hover{background:#EAF6EF;color:var(--wa)}
+a.btn.sm,button.sm{min-height:36px;padding:0 14px;font-size:14px}
+.big{min-height:52px;font-size:17px;padding:0 24px}
+.iconbtn{width:40px;min-height:40px;padding:0;border:0;color:var(--sounding);background:none}
+.iconbtn:hover{background:var(--flat);color:var(--ink)}
+.linkbtn{border:0;background:none;min-height:36px;padding:0;color:var(--sounding);font-weight:400;text-decoration:underline;border-radius:0}
+.linkbtn:hover{background:none;color:var(--mag)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+/* En-tête */
+header.top{position:sticky;top:0;z-index:5;background:var(--sea);border-bottom:1px solid var(--isobath)}
+.top-in{max-width:1120px;margin:0 auto;padding:6px 32px;display:flex;align-items:center;gap:6px 24px;flex-wrap:wrap}
+.logo{display:inline-flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-size:21px;font-weight:800}
+.logo:hover{color:var(--ink)}
+.eol{display:block;margin-top:-4px}
+.eol .blades{transform-box:view-box;transform-origin:20px 19px;animation:spin var(--spin,2.6s) linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:0 20px;flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs a{font-size:15px;color:var(--sounding);text-decoration:none;padding:12px 0;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs a.on{color:var(--ink);font-weight:700;border-bottom-color:var(--mag)}
+.tabs a:hover{color:var(--ink)}
+.top-r{display:flex;align-items:center;gap:6px 16px;flex:none}
+#status{font-size:13px;color:var(--sounding)}
+@media (max-width:1360px){#status{display:none}}
+.toplink{font-weight:700;font-size:15px;padding:10px 0}
+main{max-width:1120px;margin:0 auto;padding:36px 32px 56px}
+.credits{max-width:1120px;margin:0 auto;padding:20px 32px 40px;font-size:13px;line-height:1.6;color:var(--sounding);border-top:1px solid var(--isobath)}
+.credits a{color:var(--sounding)}
+
+/* Accueil : prochaine session */
+.hero{display:flex;flex-direction:column;gap:16px}
+.hello{font-size:17px;color:var(--sounding)}
+.hero-t{font-size:clamp(34px,5.6vw,56px);line-height:1.08;max-width:920px}
+.hero-l{font-size:20px;line-height:1.45;max-width:720px}
+.facts{margin:4px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;max-width:820px}
+.facts div{border-top:2px solid var(--ink);padding-top:8px}
+.facts dt{font-size:13px;color:var(--sounding)}
+.facts dd{margin:2px 0 0;font-size:17px;font-weight:700}
+
+/* Accueil : tableau de la semaine */
+.week-s{margin-top:56px}
+.sec-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.wt-wrap{overflow-x:auto;margin-top:14px;-webkit-overflow-scrolling:touch}
+.wt{width:100%;min-width:760px;border-collapse:separate;border-spacing:4px}
+.wt thead th{font-size:15px;font-weight:400;color:var(--sounding);padding-bottom:4px;text-align:center}
+.wt thead th.is-next{color:var(--mag);font-weight:700}
+.wt tbody th{position:sticky;left:0;z-index:1;background:var(--sea);text-align:left;font-size:17px;font-weight:700;padding-right:12px;white-space:nowrap}
+.wt tbody th a{text-decoration:none}
+.wt tbody th a:hover{text-decoration:underline}
+.wc{border-radius:6px;height:94px;text-align:center;vertical-align:middle;padding:0;background:var(--flat2);color:#5F6E84}
+.wc a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:6px 4px;color:inherit;text-decoration:none;border-radius:6px}
+.wc a:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.wc.go,.wc.lim{color:var(--ink)}
+.wc.is-next{outline:2px solid var(--mag);outline-offset:2px}
+.wc-w{line-height:1;white-space:nowrap}
+.wc-w b{font-size:28px;font-weight:700}
+.wc-w sup{font-size:12px;font-weight:700;vertical-align:14px;margin-left:1px}
+.wc-w small{font-size:13px;font-weight:700;margin-left:2px}
+.wc-v{font-size:13px;line-height:1.3;margin-top:5px;white-space:nowrap}
+.wc-r{font-size:12px;line-height:1.2;margin-top:3px;opacity:.85}
+.wc.off .wc-v{margin:0}
+.wt-legend{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:12px;font-size:14px;color:var(--sounding)}
+.ring{display:inline-block;width:14px;height:14px;border-radius:3px;outline:2px solid var(--mag);vertical-align:-2px;margin-right:8px}
+.scale{max-width:520px;margin-top:14px}
+.scale-bar{height:10px;border-radius:5px;border:1px solid var(--isobath)}
+.scale-t{display:flex;justify-content:space-between;font-size:12px;color:var(--sounding);margin-top:4px;font-variant-numeric:tabular-nums}
+.nl-line{margin-top:20px;font-size:15px}
+.nl-line a{font-weight:700}
+
+/* Accueil : en ce moment */
+.now-s{margin-top:56px;background:var(--flat);border-radius:12px;padding:28px}
+.now-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px;margin-top:18px}
+.now-c{display:flex;flex-direction:column;gap:8px;min-width:0}
+.now-c h3 a{text-decoration:none}
+.now-c h3 a:hover{text-decoration:underline}
+.now-c p{font-size:15px;line-height:1.45}
+.now-c p.muted{font-size:13px}
+.now-w{display:flex;align-items:center;gap:14px}
+.now-n{width:80px;height:60px;border-radius:8px;display:flex;align-items:baseline;justify-content:center;padding-top:10px;flex:none}
+.now-n b{font-size:34px;line-height:1}
+.now-n small{font-size:13px;font-weight:700;margin-left:3px}
+.now-d{font-size:15px}
+.cam-btn{text-align:left;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:700;font-size:15px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;border-radius:0}
+.cam-btn:hover{background:none;color:var(--mag)}
+.cam-slot.playing{aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#0E1A2E}
+.cam-slot.playing iframe{width:100%;height:100%;border:0;display:block}
+.a2hs{display:flex;gap:16px;align-items:flex-start;background:var(--flat);border-radius:12px;padding:18px 20px;margin-top:24px;text-align:left}
+.a2hs h2{font-size:20px;margin-bottom:6px}
+.a2hs p{font-size:15px}
+.a2hs .primary{margin-top:12px}
+.a2hs-ic{flex:none;width:52px;height:52px;border-radius:12px;background:var(--ink);display:flex;align-items:center;justify-content:center}
+.a2hs-steps{margin:10px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.share-app{margin-top:40px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;border-top:2px solid var(--ink);padding-top:20px}
+.share-app h2{font-size:22px}
+.share-app p{margin-top:4px;max-width:560px}
+.tour-l{margin-top:28px}
+.cam-home{margin:6px 0 0}
+.cam-home .screen{aspect-ratio:16/9;border-radius:8px}
+.cam-home .screen button.primary{gap:8px}
+.cam-home figcaption{font-size:13px;color:var(--sounding);margin-top:6px}
+.cam-empty{display:flex;align-items:center;justify-content:center;gap:8px;aspect-ratio:16/9;border:1.5px dashed var(--isobath2);border-radius:8px;font-size:14px;font-weight:700;text-align:center;padding:12px;text-decoration:none;color:var(--sounding)}
+.cam-empty:hover{border-color:var(--ink);color:var(--ink)}
+
+/* Pastilles de vent */
+.kn{display:inline-block;border-radius:6px;padding:2px 8px;font-weight:700}
+.kn.big{font-size:30px;line-height:40px;padding:0 10px;border-radius:8px}
+.kn small{font-size:13px;font-weight:700}
+.gust{font-weight:700;font-size:13px;padding:3px 8px;border-radius:6px;display:inline-block}
+.arr{display:inline-block;vertical-align:middle}
+.dirlab{font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;color:var(--sounding);margin-top:8px}
+.legend span.c{padding:2px 7px;border-radius:5px;color:var(--ink)}
+
+/* Cartes génériques : un fond d'estran, pas d'ombre */
+.card{background:var(--flat);border-radius:12px;padding:18px 20px}
+.row-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hscroll{display:flex;gap:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.hscroll > *{flex:0 0 auto}
+.live-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spark{display:block}
+
+/* Page spot */
+.spot-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 24px;flex-wrap:wrap}
+.spot-h h1{font-size:clamp(30px,4.4vw,44px)}
+.spot-h p{margin-top:8px;max-width:720px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(104px,1fr));gap:4px;overflow-x:auto;padding:3px}
+.dcard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:6px;background:var(--flat2);color:#5F6E84;text-decoration:none;text-align:center;min-height:104px;justify-content:center}
+.dcard.go,.dcard.lim{color:var(--ink)}
+.dcard:hover{box-shadow:inset 0 0 0 2px var(--ink);color:inherit}
+.dcard.sel{outline:2px solid var(--mag);outline-offset:2px}
+.dcard .d{font-size:14px;font-weight:700}
+.dcard .v{font-size:13px;white-space:nowrap}
+.dcard .r{font-size:12px;opacity:.85}
+.sport-v{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:6px;max-width:760px}
+.sport-v li{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 12px;border-radius:8px;background:var(--flat);font-size:15px}
+.sport-v li.ko,.sport-v li.off,.sport-v li.na{color:var(--sounding)}
+.day-l{font-size:17px;max-width:760px;margin:-4px 0 14px}
+.frise{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--isobath);border-radius:8px}
+.frise table{border-collapse:separate;border-spacing:2px;font-size:13px;text-align:center}
+.frise th{font-weight:400;color:var(--sounding);padding:4px 6px;white-space:nowrap}
+.frise th.lab{position:sticky;left:0;background:var(--sea);text-align:left;font-weight:400;color:var(--ink);padding-right:12px;z-index:1}
+.frise td{min-width:36px;height:30px;padding:0 3px;border-radius:4px}
+.frise td.v{font-weight:700}
+.frise td.na{background:var(--flat2)}
+.frise td.msg{background:var(--flat2);color:var(--sounding);text-align:left;padding-left:8px}
+.frise td.pt{font-size:13px}
+.frise tr.grp th,.frise tr.grp td{border-top:6px solid transparent}
+.arome-w{margin-top:14px;max-width:560px}
+.arome table{border-collapse:collapse;margin-top:6px;font-size:15px}
+.arome th{font-weight:400;color:var(--sounding);text-align:left;padding:6px 14px 6px 0}
+.arome td{padding:6px 14px 6px 0}
+.tides{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.tcond{background:#fff;border-radius:8px;padding:10px 14px 12px}
+.tcond .inl{margin-top:6px}
+.tide-now{display:flex;gap:28px;flex-wrap:wrap}
+.fact{display:flex;flex-direction:column}
+.fact b{font-size:22px}
+.fact span{font-size:13px;color:var(--sounding)}
+.chips{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px}
+.tidecurve{display:block;margin-top:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px;max-width:900px}
+.live-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px;background:var(--flat);border-radius:12px;padding:20px}
+.live-c .spark{margin-top:4px}
+.spot{min-width:0}
+.screen{position:relative;aspect-ratio:16/9;border-radius:8px;background:#0E1A2E;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.screen.cam-slot{aspect-ratio:auto;background:none;display:block}
+.screen.cam-slot.playing{aspect-ratio:16/9;background:#0E1A2E}
+.screen button.primary{background:#fff;color:var(--ink);border-color:#fff}
+.about{margin-top:40px;color:var(--sounding);font-size:14px;max-width:760px}
+.about summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.about p{margin-top:8px}
+
+/* Formulaires (seuils, réglages, newsletter) */
+.ptabs{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:18px;border-bottom:1px solid var(--isobath);max-width:640px}
+.ptabs a{font-weight:700;font-size:16px;color:var(--sounding);text-decoration:none;padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptabs a.on{color:var(--ink);border-bottom-color:var(--mag)}
+.ptabs .padd{display:flex;gap:6px;align-items:center;margin-left:auto;padding:6px 0}
+.ptabs .padd select{min-height:36px;padding:4px 8px}
+.form fieldset{border:0;background:var(--flat);border-radius:12px;padding:18px 20px;margin:0 0 14px}
+.form legend{font-weight:800;font-size:18px;padding:0;margin-bottom:6px;float:left;width:100%}
+.form legend + *{clear:both}
+.inl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+input[type=text],input[type=email],input[type=number],select,textarea{font:16px "Atkinson Hyperlegible Next",system-ui,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--isobath2);border-radius:8px;min-height:44px;padding:8px 12px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--ink)}
+input.num{width:90px;font-variant-numeric:tabular-nums}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+.dirs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:8px}
+.dirs label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1.5px solid var(--isobath2);border-radius:8px;font-weight:700;cursor:pointer;background:#fff}
+.dirs input{position:absolute;opacity:0;width:1px;height:1px}
+.dirs label.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dirs label:focus-within{outline:2px solid var(--mag);outline-offset:2px}
+@media (max-width:560px){.dirs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.slots{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.slot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:#fff;font-size:15px}
+.slot.off{color:var(--sounding)}
+.slot.off .sr{opacity:.4}
+.slot .sday{display:flex;align-items:center;gap:8px;width:120px;font-weight:700;cursor:pointer}
+.slot .sday input{width:20px;height:20px;margin:0;accent-color:var(--ink)}
+.slot .sr{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;white-space:normal}
+.slot select{min-height:40px}
+.slot button{min-height:36px;padding:0 12px;font-size:14px}
+.plist{display:flex;flex-direction:column;gap:4px}
+.prow{display:grid;grid-template-columns:80px 210px 1fr;gap:8px;align-items:center;padding:8px 12px;border-radius:8px;background:#fff;font-size:15px}
+.prow.off,.prow.na{color:var(--sounding)}
+@media (max-width:560px){.prow{grid-template-columns:70px 1fr}.prow .muted{grid-column:1 / -1}}
+.pick{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--flat);cursor:pointer}
+.pick input{width:22px;height:22px;accent-color:var(--ink);flex:none}
+.help{background:var(--flat);border-radius:12px;padding:16px 20px;margin-top:16px}
+
+/* Carte d'ajout de spot */
+.mapcard{background:var(--flat)}
+.map{height:min(52vh,420px);border-radius:10px;overflow:hidden;margin-top:12px;background:#DCE8EE;display:flex;align-items:center;justify-content:center;z-index:0}
+.map.leaflet-container{display:block}
+.qres{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.qr{min-height:36px;padding:0 14px;font-weight:400;font-size:14px;text-align:left;border-width:1px}
+.pin span{display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.pin.on span{background:var(--mag);border-color:var(--mag)}
+.pin.new span{width:24px;height:24px;margin:0;background:#fff;border:4px solid var(--mag)}
+.draft{margin-top:14px;padding:14px 16px;border-radius:10px;background:#fff;border:2px solid var(--mag)}
+.found{margin:10px 0 6px;padding-left:0;list-style:none;font-size:14px;display:flex;flex-direction:column;gap:4px}
+
+/* Onboarding et newsletter */
+body.onb #tabs,body.onb #btn-refresh,body.onb .top-r .toplink{display:none}
+.steps{display:flex;gap:6px 22px;flex-wrap:wrap;margin:0 0 20px;font-size:15px;color:var(--sounding)}
+.steps span b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--isobath2);margin-right:6px;font-size:13px}
+.steps span.on{color:var(--ink);font-weight:700}
+.steps span.on b{background:var(--ink);border-color:var(--ink);color:#fff}
+.steps span.done b{background:var(--flat);border-color:var(--flat)}
+.welcome,.nl-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start}
+@media (max-width:820px){.welcome,.nl-grid{grid-template-columns:1fr}.wl-mock{order:2}}
+.wl-hero{display:flex;flex-direction:column;gap:16px}
+.welcome h1{font-size:clamp(36px,5.6vw,56px);line-height:1.06}
+.wl-lead{font-size:19px;line-height:1.5;max-width:560px}
+.wl-list{list-style:none;padding:0;margin:6px 0 8px;display:flex;flex-direction:column;gap:16px}
+.wl-list li{display:flex;gap:14px;align-items:flex-start;font-size:16px}
+.wl-list li > span{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-weight:800;flex:none}
+.mock-mail{border:1px solid var(--isobath);border-radius:12px;overflow:hidden;max-width:440px;background:#fff}
+.mm-bar{height:6px;background:var(--mag)}
+.mm-from{font-size:13px;color:var(--sounding);padding:14px 18px 0}
+.mm-subj{font-weight:800;font-size:19px;padding:4px 18px 4px}
+.mm-hi{padding:0 18px 12px;font-size:15px}
+.mm-row{display:grid;grid-template-columns:48px 1fr;gap:2px 10px;padding:9px 18px;border-top:1px solid var(--isobath);font-size:14px}
+.mm-row .muted{grid-column:2;font-size:13px}
+.mm-row.go b{color:var(--mag)}
+.mm-cta{display:inline-block;margin:12px 18px 18px;padding:10px 20px !important;border:1.5px solid var(--wa);color:var(--wa);font-weight:700;text-align:center;border-radius:999px;padding:10px}
+.chipsel{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chipsel label{cursor:pointer}
+.chipsel input{position:absolute;opacity:0;width:1px;height:1px}
+.chipsel span{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--isobath2);background:#fff;font-weight:700;font-size:15px}
+.chipsel input:checked + span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chipsel input:focus-visible + span{outline:2px solid var(--mag);outline-offset:2px}
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:6px}
+.presets label{cursor:pointer}
+.presets input{position:absolute;opacity:0;width:1px;height:1px}
+.presets span{display:block;padding:12px 14px;border-radius:10px;border:1.5px solid var(--isobath2);background:#fff;line-height:1.35}
+.presets small{color:var(--sounding);font-size:14px}
+.presets input:checked + span{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.presets input:focus-visible + span{outline:2px solid var(--mag);outline-offset:2px}
+.nlform .inl{margin-top:10px}
+.consents{display:flex;flex-direction:column;gap:4px;margin:16px 0 8px}
+.onb-end{max-width:600px;margin:40px auto;text-align:left}
+.onb-end h1{font-size:clamp(32px,5vw,48px);margin:8px 0 14px}
+.onb-end .wl-lead{margin-bottom:22px}
+.big-emoji{font-size:44px;line-height:1}
+.warn-card{background:#FFF4E5;border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.tagok{font-size:12px;font-weight:700;background:#E5F3EA;color:#1F6B3A;padding:2px 8px;border-radius:999px;margin-left:4px}
+.prose{background:none;padding:0;max-width:720px}
+.prose h1{margin-bottom:6px}
+.prose h2{font-size:20px;margin:26px 0 6px}
+.prose p,.prose li{line-height:1.6}
+
+/* Tuto */
+#tour{position:fixed;inset:0;z-index:1000;pointer-events:none}
+.tour-hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(20,33,61,.66);transition:all .3s ease;pointer-events:none}
+.tour-pop{position:fixed;pointer-events:auto;background:#fff;border-radius:12px;padding:18px 20px 16px;transition:top .3s ease,left .3s ease}
+.tour-pop h3{font-size:20px;font-weight:800;margin:4px 0 8px}
+.tour-pop p{margin:0 0 12px;font-size:15px;line-height:1.5}
+.tour-step{font-size:13px;color:var(--sounding)}
+.tour-dots{display:flex;gap:5px;margin-bottom:12px}
+.tour-dots span{width:7px;height:7px;border-radius:50%;background:var(--isobath2)}
+.tour-dots span.on{background:var(--mag);width:18px;border-radius:4px}
+.tour-btns{display:flex;gap:8px;align-items:center}
+
+@media (max-width:760px){
+  .top-in{padding:6px 18px;gap:0 18px}
+  .tabs{order:3;flex-basis:100%;gap:0 20px}
+  .top-r{margin-left:auto}
+  .wt tbody th{font-size:15px;max-width:120px;white-space:normal}
+  #status{display:none}
+  main{padding:24px 18px 48px}
+  .credits{padding:20px 18px 32px}
+  .hero-l{font-size:18px}
+  .now-s{padding:20px 18px;margin-left:-6px;margin-right:-6px}
+  .card{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .eol .blades,.tour-hole,.tour-pop{animation:none;transition:none}
+}
+
+/* champ piège anti-robots du formulaire newsletter */
+.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="#/" aria-label="Spotiwind, accueil">
+    <svg class="eol" viewBox="0 0 40 52" width="24" height="31" aria-hidden="true">
+      <path d="M18.6 20 L17.2 50 H22.8 L21.4 20 Z" fill="currentColor"/>
+      <path d="M13 50 H27" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <g class="blades">
+        <path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="currentColor"/>
+        <path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="currentColor" transform="rotate(120 20 19)"/>
+        <path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="#C2185B" transform="rotate(240 20 19)"/>
+        <circle cx="20" cy="19" r="2.6" fill="#FFFFFF" stroke="currentColor" stroke-width="1.5"/>
+      </g>
+    </svg><span class="wm">Spotiwind</span></a>
+  <nav class="tabs" id="tabs" aria-label="Spots"></nav>
+  <div class="top-r">
+    <span id="status" aria-live="polite"></span>
+    <button id="btn-refresh" class="iconbtn" aria-label="Actualiser les prévisions" title="Actualiser les prévisions"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <a class="toplink" href="#/newsletter">La newsletter de ton spot !</a>
+    <a class="toplink" href="#/spots">Réglages</a>
+  </div>
+</div></header>
+<main id="app"><p class="muted">Chargement…</p></main>
+<footer class="credits">
+  Vent en direct : <a href="https://meteo.data.gouv.fr" target="_blank" rel="noopener">Météo-France</a>, API Observations (données publiques, Licence Ouverte Etalab).<br>
+  Prévisions et houle : <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0, modèles Météo-France et ECMWF).<br>
+  Données de marée fournies par <a href="https://api-maree.fr" target="_blank" rel="noopener">api-maree.fr</a> sous licence CC BY 4.0 (Ifremer / PREVIMER), non officielles, impropres à la navigation.<br>
+  Carte : © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.<br>
+  Webcams : Skaping, Viewsurf. Spotiwind n'est affilié à aucune de ces sources. <a href="#/confidentialite">Conditions et confidentialité</a>. <button type="button" class="linkbtn" data-shareapp="1" style="min-height:0;font-size:13px">Partager Spotiwind</button>
+</footer>
+<script>
+"use strict";
+/* =====================================================================
+   Spotiwind — étape 2 : nouvelle interface
+   Données reprises de la v0 : Open-Meteo (AROME, ARPEGE, ECMWF, Marine),
+   vent temps réel Météo-France (API Observations), marée calée.
+   Tout reste dans le navigateur (localStorage).
+   ===================================================================== */
+
+/* ================= Outils ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm = d => d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+const r0 = v => v==null ? "–" : Math.round(v);
+const fr1 = v => v.toFixed(1).replace(".",",");
+const pad = n => String(n).padStart(2,"0");
+const KMH2KT = 1/1.852;
+const FC_TTL = 15*60e3, PIOU_TTL = 15*60e3, TIDE_TTL = 30*60e3, REFRESH_MS = 2*60e3;
+const MAX_SPOTS = 3;
+const lsGet = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+
+/* ================= Catalogue de spots (repris de la v0) ================= */
+const LS_KEY = "wingfoil_spots_v1", MIN_KEY = "wingfoil_minkt_v1", SPOTS_KNOWN = "wingfoil_spots_known";
+const DEFAULT_SPOTS = [
+  {id:"lfbh", name:"Aéroport La Rochelle – Île de Ré", lat:46.179, lon:-1.195},
+  {id:"minimes", name:"Plage des Minimes", lat:46.146, lon:-1.168},
+  {id:"aytre", name:"Plage d'Aytré", lat:46.124, lon:-1.129},
+  {id:"rivedoux", name:"Rivedoux nord", lat:46.162, lon:-1.270},
+  {id:"rivedoux-sud", name:"Rivedoux sud", lat:46.155, lon:-1.268},
+  {id:"chatel", name:"Pointe de Châtelaillon", lat:46.072, lon:-1.090},
+  {id:"plomb", name:"Nieul-sur-Mer, pointe du Plomb", lat:46.205, lon:-1.205}
+];
+function loadSpots(){
+  let list = lsGet(LS_KEY, null), known = lsGet(SPOTS_KNOWN, null);
+  if(!Array.isArray(list) || !list.length) return JSON.parse(JSON.stringify(DEFAULT_SPOTS));
+  if(!Array.isArray(known)) known = ["lfbh","minimes","rivedoux","chatel","plomb"];
+  DEFAULT_SPOTS.forEach((d,i)=>{
+    if(known.includes(d.id) || list.some(x=>x.id===d.id)) return;
+    const prev = DEFAULT_SPOTS.slice(0,i).reverse().find(x=>list.some(y=>y.id===x.id));
+    list.splice(prev ? list.findIndex(y=>y.id===prev.id)+1 : list.length, 0, JSON.parse(JSON.stringify(d)));
+  });
+  list.forEach(x=>{ delete x.ic; delete x.icLink; delete x.piou; });   // une seule source temps réel : Météo-France
+  lsSet(SPOTS_KNOWN, DEFAULT_SPOTS.map(d=>d.id)); lsSet(LS_KEY, list);
+  return list;
+}
+let spots = loadSpots();
+const saveSpots = () => lsSet(LS_KEY, spots);
+const spotById = id => spots.find(s=>s.id===id);
+
+/* Mes 3 spots */
+const MY_KEY = "spotiwind_my_v1", ONB_KEY = "spotiwind_onboarded";
+let my = lsGet(MY_KEY, null);
+const saveMy = () => { lsSet(MY_KEY, my); if(typeof syncPrefs==="function") try{ syncPrefs(); }catch(e){} };
+const mySpots = () => (my||[]).map(spotById).filter(Boolean);
+
+/* ================= Seuils par spot ================= */
+const TH_KEY = "spotiwind_seuils_v1";
+const DIRS8 = ["N","NE","E","SE","S","SO","O","NO"];
+function defaultTh(){
+  const v0 = +lsGet(MIN_KEY, 0);
+  return { wmin: (v0>=5 && v0<=40) ? v0 : 14, wmax: 30, gmin: null, gmax: null, dirs: DIRS8.slice(), swellMin: null, swellMax: null, perMin: null, perMax: null,
+    tide: { on:false, block:true, list:[newTideCond()] },
+    slots: { days: defaultDays() } };
+}
+// créneaux : un réglage par jour (0 = dimanche … 6 = samedi), une ou deux plages horaires
+// une condition de marée ; le rider peut en avoir plusieurs par spot (il suffit qu'une passe)
+const MAX_TIDES = 3;
+function newTideCond(){ return { hmin:null, hmax:null, cmin:null, cmax:null, moment:"any" }; }
+function tideOf(t){
+  const d = { on:false, block:true, list:[newTideCond()] }; if(!t) return d;
+  let list = Array.isArray(t.list) && t.list.length ? t.list : [{hmin:t.hmin??null, hmax:t.hmax??null, cmin:t.cmin??null, cmax:t.cmax??null, moment:t.moment||"any"}]; // ancien format : une seule marée
+  list = list.slice(0, MAX_TIDES).map(c=>({...newTideCond(), ...c}));
+  return { on: !!t.on, block: t.block!==false, list };
+}
+function defaultDays(wd=[9,20], we=[9,20]){ return [0,1,2,3,4,5,6].map(i=>({on:true, r:[(i===0||i===6) ? we.slice() : wd.slice()]})); }
+function daysOf(T){
+  const sl = T.slots || {};
+  if(Array.isArray(sl.days) && sl.days.length===7) return sl.days;
+  return defaultDays(sl.wd || [9,20], sl.we || [9,20]); // ancien format semaine / week-end
+}
+let seuils = lsGet(TH_KEY, {});
+// un spot peut avoir plusieurs profils de seuils, un par sport (wing, kite, parawing…) ; l'ancien format à un seul profil reste lu
+const normTh = t => { const d = defaultTh(); t = t || {}; return {...d, ...t, sport: t.sport || null, tide: tideOf(t.tide), slots:{days: daysOf({slots:t.slots||d.slots})}}; };
+const rawProfiles = id => { const x = seuils[id]; return x && Array.isArray(x.profiles) && x.profiles.length ? x.profiles : [x || {}]; };
+const profilesFor = id => rawProfiles(id).map(normTh);
+const thFor = (id, pi=0) => { const P = profilesFor(id); return P[Math.max(0, Math.min(pi, P.length-1))]; };
+const saveProfiles = (id, P) => { seuils[id] = {profiles: P}; lsSet(TH_KEY, seuils); try{ syncPrefs(); }catch(e){} };
+const saveTh = (id, t, pi=0) => { const P = profilesFor(id); const i = Math.max(0, Math.min(pi, P.length)); P[i] = {...t, sport: t.sport!==undefined ? t.sport : (P[i] ? P[i].sport : null)}; saveProfiles(id, P); };
+
+/* ================= Webcams (reprises de la v0, rattachées à un spot) ================= */
+const CAM_KEY = "wingfoil_cams_v2", CAM_KEY_OLD = "wingfoil_cams_v1", CAM_KNOWN = "wingfoil_cams_known";
+const DEFAULT_CAMS = [
+  {id:"rivedoux-nord", spot:"rivedoux", name:"Rivedoux – Plage Nord", url:"https://www.skaping.com/rivedoux-plage-nord/video", page:"https://www.rivedoux-plage.fr/toutes-nos-webcams"},
+  {id:"rivedoux-sud", spot:"rivedoux-sud", name:"Rivedoux – Plage Sud", url:"https://www.skaping.com/rivedoux-plage-sud/video", page:"https://www.rivedoux-plage.fr/toutes-nos-webcams"},
+  {id:"port-lr", spot:"minimes", name:"Port de plaisance – Les Minimes", url:"https://www.skaping.com/port-de-plaisance-la-rochelle/live/", page:"https://www.skaping.com/port-de-plaisance-la-rochelle/panoramique"},
+  {id:"chatel-plage", spot:"chatel", name:"Châtelaillon – Plage", url:"https://platforms5.joada.net/embeded/embeded.html?uuid=8a6903f0-4b7f-462b-3935-3130-6d61-63-b788-d279bee76ef7d&type=live&liveicon=1&vsheader=1&tz=Europe/Paris&tsp=1790613399&titletext=", page:"https://viewsurf.com/univers/surf/vue/7260-france-poitou-charentes-chatelaillon-plage-plage-live"},
+  {id:"chatel-port", spot:"chatel", name:"Châtelaillon – Le Port", url:"https://platforms5.joada.net/embeded/embeded.html?uuid=61701253-3b92-4587-3334-3630-6d61-63-aa4f-03743e306fd3d&type=live&liveicon=1&vsheader=1&tz=Europe/Paris&tsp=1791025255&titletext=", page:"https://viewsurf.com/univers/surf/vue/19098-france-poitou-charentes-chatelaillon-plage-le-port"}
+];
+function loadCams(){
+  let list = lsGet(CAM_KEY, null), known = lsGet(CAM_KNOWN, null);
+  if(!Array.isArray(list)) list = lsGet(CAM_KEY_OLD, null);
+  if(!Array.isArray(list)) list = JSON.parse(JSON.stringify(DEFAULT_CAMS));
+  if(!Array.isArray(known)) known = list.length ? ["rivedoux-nord","port-lr", ...list.map(c=>c.id)] : [];
+  DEFAULT_CAMS.forEach((d,i)=>{
+    if(known.includes(d.id) || list.some(c=>c.id===d.id)) return;
+    const prev = DEFAULT_CAMS.slice(0,i).reverse().find(x=>list.some(c=>c.id===x.id));
+    list.splice(prev ? list.findIndex(c=>c.id===prev.id)+1 : list.length, 0, JSON.parse(JSON.stringify(d)));
+  });
+  // webcams de la v0 sans spot : rattachement par défaut
+  list.forEach(c=>{ if(!c.spot){ const d = DEFAULT_CAMS.find(x=>x.id===c.id); if(d) c.spot = d.spot; } });
+  lsSet(CAM_KNOWN, DEFAULT_CAMS.map(d=>d.id)); lsSet(CAM_KEY, list);
+  return list;
+}
+let cams = loadCams();
+const saveCams = () => lsSet(CAM_KEY, cams);
+const camsFor = id => cams.filter(c=>c.spot===id);
+const normUrl = u => { u=(u||"").trim(); if(u.startsWith("//")) u="https:"+u; return u.replace(/^http:\/\//i,"https://"); };
+// seules les adresses https:// sont ouvertes ou affichées (jamais javascript:, data:…)
+const safeUrl = u => { u = normUrl(u); return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ""; };
+
+/* ================= Couleurs du vent (échelle type Windy / Windguru) ================= */
+function interp(stops, v){
+  if(v==null) return "transparent";
+  if(v<=stops[0][0]) return `rgb(${stops[0][1].join(",")})`;
+  for(let i=1;i<stops.length;i++){
+    const [k1,c1]=stops[i-1],[k2,c2]=stops[i];
+    if(v<=k2){ const f=(v-k1)/(k2-k1); return `rgb(${c1.map((c,j)=>Math.round(c+(c2[j]-c)*f)).join(",")})`; }
+  }
+  return `rgb(${stops[stops.length-1][1].join(",")})`;
+}
+const W_STOPS = [[0,[255,255,255]],[5,[180,232,255]],[9,[110,208,232]],[12,[100,214,140]],[15,[190,238,70]],
+  [18,[255,226,70]],[21,[255,165,60]],[25,[255,85,70]],[29,[230,60,160]],[34,[150,60,210]],[40,[95,35,165]]];
+const S_STOPS = [[0,[255,255,255]],[0.5,[214,236,255]],[1,[160,208,255]],[1.5,[100,168,240]],[2.5,[47,111,208]],[4,[29,63,154]]];
+const chip  = kt => `background:${interp(W_STOPS,kt)};color:${kt!=null&&kt>=27?"#fff":"#111318"}`;
+const schip = m  => `background:${interp(S_STOPS,m)};color:${m!=null&&m>=2?"#fff":"#111318"}`;
+const DIRS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+const cap = d => d==null ? "–" : DIRS[Math.round(((d%360)+360)%360/22.5)%16];
+const sector8 = d => DIRS8[Math.round(((d%360)+360)%360/45)%8];
+const arrow = (d,size=18) => d==null ? "" :
+  `<svg class="arr" width="${size}" height="${size}" viewBox="0 0 24 24" style="transform:rotate(${d+180}deg)" aria-hidden="true"><path d="M12 2 L19 21 L12 16 L5 21 Z" fill="currentColor"/></svg>`;
+const angDiff = (a,b) => Math.abs(((a-b+540)%360)-180);
+function circMean(ds){ let x=0,y=0; ds.forEach(d=>{x+=Math.cos(d*Math.PI/180); y+=Math.sin(d*Math.PI/180);}); return ds.length ? ((Math.atan2(y,x)*180/Math.PI)+360)%360 : null; }
+const kn = (w, big) => w==null ? `<span class="kn${big?" big":""}" style="background:var(--chip)">–</span>` : `<span class="kn${big?" big":""}" style="${chip(w)}">${Math.round(w)}${big?"<small> nds</small>":""}</span>`;
+const CONV = [10,15,20,25,30,35,40,50,60];
+const legendHtml = () => `<div class="legend"><span>Vent, nds (km/h) :</span>${CONV.map(k=>{const kt=k*KMH2KT;return `<span class="c" style="${chip(kt)}">${Math.round(kt)} (${k})</span>`;}).join("")}</div>`;
+
+/* ================= Temps local ================= */
+function nowKeys(){ const d=new Date(); const day=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; return {day, hour:`${day}T${pad(d.getHours())}:00`}; }
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dayDiff = (a,b) => Math.round((new Date(a+"T12:00") - new Date(b+"T12:00"))/864e5);
+const dayLabel = k => new Date(k+"T12:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"});
+const dayLetter = k => ["D","L","M","M","J","V","S"][new Date(k+"T12:00").getDay()];
+const dayLong = k => { const s = new Date(k+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"short"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+const isWeekend = k => [0,6].includes(new Date(k+"T12:00").getDay());
+function nextHourKeys(n){
+  const d = new Date(); d.setMinutes(0,0,0);
+  return Array.from({length:n},(_,i)=>{ const x=new Date(+d+(i+1)*3600e3); return `${dayKey(x)}T${pad(x.getHours())}:00`; });
+}
+
+/* ================= Open-Meteo : modèles de vent ================= */
+const MODELS = [
+  {key:"arome",  label:"AROME",  api:"meteofrance_arome_france_hd", alt:"meteofrance_arome_france"},
+  {key:"arpege", label:"ARPEGE", api:"meteofrance_arpege_europe"},
+  {key:"ecmwf",  label:"ECMWF",  api:"ecmwf_ifs025"}
+];
+const TIDE_PT  = {lat:46.15, lon:-1.22};
+const FC_VARS = "wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,cloud_cover";
+function parseHourly(H){
+  const map={}, times=[]; let gusts=0;
+  H.time.forEach((t,i)=>{
+    const o={w:H.wind_speed_10m?.[i], g:H.wind_gusts_10m?.[i], d:H.wind_direction_10m?.[i], ta:H.temperature_2m?.[i], p:H.precipitation?.[i], cc:H.cloud_cover?.[i]};
+    if(o.w==null) return;
+    if(o.g!=null) gusts++;
+    map[t]=o; times.push(t);
+  });
+  return {map, times, gusts};
+}
+async function fetchModel(s, m){
+  const url = api => `https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&hourly=${FC_VARS}&models=${api}&wind_speed_unit=kn&timezone=Europe%2FParis&forecast_days=8`;
+  let r = await fetch(url(m.api)), d = null;
+  if(r.ok) d = parseHourly((await r.json()).hourly);
+  if(m.alt && (!d || !d.times.length || !d.gusts)){
+    const r2 = await fetch(url(m.alt));
+    if(r2.ok){ const d2 = parseHourly((await r2.json()).hourly); if(d2.times.length) d = d2; }
+    else if(!d) r = r2;
+  }
+  if(!d || !d.times.length) throw new Error(r.ok ? "pas de données" : `erreur ${r.status}`);
+  return d;
+}
+
+/* ================= Open-Meteo Marine : houle et eau ================= */
+// Base : le modèle choisi par Open-Meteo (« best match »), qui donne aussi la température de l'eau.
+// Houle : moyenne de plusieurs modèles de vagues, avec leur écart comme fiabilité (comme pour le vent).
+// ECMWF WAM n'est pas pris : chez Open-Meteo, il ne sépare pas la houle de la mer du vent.
+const MAR_VARS = "wave_height,swell_wave_height,swell_wave_period,swell_wave_peak_period,swell_wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,sea_surface_temperature";
+const SWELL_VARS = "swell_wave_height,swell_wave_peak_period,swell_wave_period,swell_wave_direction";
+const WAVE_MODELS = [{key:"meteofrance_wave", label:"MFWAM (Météo-France)"}, {key:"dwd_ewam", label:"EWAM (DWD)"}, {key:"ncep_gfswave025", label:"GFS Wave (NOAA)"}];
+const marUrl = (lat, lon, vars, model) => `https://marine-api.open-meteo.com/v1/marine?latitude=${(+lat).toFixed(3)}&longitude=${(+lon).toFixed(3)}&hourly=${vars}${model ? "&models=" + model : ""}&timezone=Europe%2FParis&forecast_days=8`;
+async function fetchMarineAt(lat, lon){
+  const r = await fetch(marUrl(lat, lon, MAR_VARS));
+  if(!r.ok) throw new Error(`erreur ${r.status}`);
+  const H = (await r.json()).hourly, map = {}; let n = 0, sst = 0;
+  H.time.forEach((t,i)=>{
+    // période de pic : la plus parlante pour un rider ; la période moyenne sert de secours
+    const o = {h:H.swell_wave_height?.[i], per:H.swell_wave_peak_period?.[i] ?? H.swell_wave_period?.[i], d:H.swell_wave_direction?.[i], wh:H.wave_height?.[i],
+      h2:H.secondary_swell_wave_height?.[i] ?? null, per2:H.secondary_swell_wave_period?.[i] ?? null, sst:H.sea_surface_temperature?.[i]};
+    if(o.h!=null) n++; if(o.sst!=null) sst++;
+    map[t] = o;
+  });
+  return {map, n, sst};
+}
+async function fetchSwellModel(lat, lon, model){
+  const r = await fetch(marUrl(lat, lon, SWELL_VARS, model));
+  if(!r.ok) throw new Error(`erreur ${r.status}`);
+  const H = (await r.json()).hourly, map = {}; let n = 0;
+  H.time.forEach((t,i)=>{ const o = {h:H.swell_wave_height?.[i] ?? null, per:H.swell_wave_peak_period?.[i] ?? H.swell_wave_period?.[i] ?? null, d:H.swell_wave_direction?.[i] ?? null};
+    if(o.h!=null) n++; map[t] = o; });
+  return {map, n};
+}
+// Point de mer le plus proche du spot, quand le spot lui-même tombe « à terre » pour les modèles de vagues.
+// Cherché une fois par spot, de plus en plus loin, puis gardé en mémoire.
+const SEA_KEY = "spotiwind_sea_v1";
+let seaPts = lsGet(SEA_KEY, {});
+const llKey = s => `${(+s.lat).toFixed(3)},${(+s.lon).toFixed(3)}`;
+async function seaPoint(s){
+  const k = llKey(s); if(k in seaPts) return seaPts[k];
+  for(const r of [0.06, 0.12, 0.2, 0.3]){
+    const ring = [0,45,90,135,180,225,270,315].map(a=>{ const rad = a*Math.PI/180;
+      return {lat:+s.lat + r*Math.cos(rad), lon:+s.lon + r*Math.sin(rad)/Math.cos(s.lat*Math.PI/180), km:Math.round(r*111)}; });
+    const res = await Promise.all(ring.map(p=>fetchMarineAt(p.lat, p.lon).then(m=>({p, m}), ()=>null)));
+    const hit = res.find(x=>x && x.m.n && x.m.sst);
+    if(hit){ seaPts[k] = {lat:+hit.p.lat.toFixed(3), lon:+hit.p.lon.toFixed(3), km:hit.p.km}; lsSet(SEA_KEY, seaPts); return seaPts[k]; }
+  }
+  seaPts[k] = null; lsSet(SEA_KEY, seaPts); return null;
+}
+async function fetchMarine(s){
+  let base = null; try{ base = await fetchMarineAt(s.lat, s.lon); }catch(e){}
+  let at = {lat:+s.lat, lon:+s.lon, km:0}, sstKm = 0;
+  if(!base || !base.n || !base.sst){
+    const sp = await seaPoint(s);
+    const o = sp ? await fetchMarineAt(sp.lat, sp.lon).catch(()=>null) : null;
+    if(o && o.n){
+      if(base && base.n){ base = {...base, sstMap:o.map}; sstKm = sp.km; }   // houle au spot, eau un peu au large
+      else { base = o; at = sp; }
+    }
+  }
+  if(!base || !base.n) return {error:"pas de données de houle à proximité de ce spot"};
+  const models = {};
+  await Promise.all(WAVE_MODELS.map(async m=>{ try{ const r = await fetchSwellModel(at.lat, at.lon, m.key); if(r.n) models[m.key] = r; }catch(e){} }));
+  const map = {};
+  for(const t of Object.keys(base.map)){
+    const b = base.map[t], hs = {}, ps = [], ds = [];
+    for(const m of WAVE_MODELS){ const v = models[m.key]?.map[t]; if(v && v.h!=null){ hs[m.key] = v.h; if(v.per!=null) ps.push(v.per); if(v.d!=null) ds.push(v.d); } }
+    const H = Object.values(hs), n = H.length;
+    map[t] = {...b, h: n ? H.reduce((a,c)=>a+c,0)/n : b.h, per: ps.length ? ps.reduce((a,c)=>a+c,0)/ps.length : b.per,
+      d: ds.length ? circMean(ds) : b.d, n, spread: n>=2 ? Math.max(...H)-Math.min(...H) : null, hs};
+  }
+  return {map, sstMap: base.sstMap, n: base.n, models: Object.keys(models), km: at.km, sstKm, offshore: at.km>0 ? true : sstKm ? "sst" : false};
+}
+// fiabilité de la houle : accord des modèles de vagues (écart rapporté à la hauteur)
+const swellRel = c => !c || c.h==null ? null : c.n>=2 ? Math.round(Math.max(30, Math.min(98, 100 - (c.spread/Math.max(c.h,0.4))*70))) : c.n===1 ? 60 : null;
+const state = {fc:{}, fcAt:{}, tide:null, tideAt:0, tideErr:null, sel:{}};
+const sstAt = (M, k) => M && M.map ? ((M.sstMap ? M.sstMap[k]?.sst : M.map[k]?.sst) ?? null) : null;
+
+/* ================= Vent temps réel : une seule source, l'API Observations de Météo-France =================
+   Données publiques (Licence Ouverte Etalab), relevés toutes les 6 minutes. La clé reste sur le serveur :
+   la page interroge la fonction Supabase « obs », qui appelle Météo-France. */
+const SUPABASE_URL = "https://qapxeecghcfddompvifm.supabase.co";   // adresse du projet Supabase (publique)
+const OBS_URL = SUPABASE_URL.startsWith("https://") ? SUPABASE_URL.replace(/\/$/,"") + "/functions/v1/obs" : "/.netlify/functions/obs";
+const LIVE_TTL = 5*60e3, LIVE_RADIUS = 10;
+state.live = {}; state.liveErr = null;
+const liveKey = s => `${(+s.lat).toFixed(3)},${(+s.lon).toFixed(3)}`;
+function dist(a,b){const R=6371,p=Math.PI/180,dLa=(b[0]-a[0])*p,dLo=(b[1]-a[1])*p;
+  const x=Math.sin(dLa/2)**2+Math.cos(a[0]*p)*Math.cos(b[0]*p)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+async function fetchLive(s){
+  const r = await fetch(`${OBS_URL}?lat=${(+s.lat).toFixed(3)}&lon=${(+s.lon).toFixed(3)}`);
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok || !j || j.error){
+    state.liveErr = r.status===401 ? "fonction Supabase protégée : désactive « Enforce JWT verification »" : r.status===404 ? "fonction Supabase « obs » introuvable" : r.status===503 ? "clé Météo-France pas encore renseignée dans les secrets Supabase" : (j && (j.error || j.msg || j.message)) || `erreur ${r.status}`;
+    throw new Error(state.liveErr);
+  }
+  state.liveErr = null;
+  state.live[liveKey(s)] = {at:Date.now(), list:(j.stations||[]).map(x=>({
+    id:x.id, name:x.name, d:dist([s.lat,s.lon],[x.lat,x.lon]), src:"Météo-France",
+    w:x.last.w, g:x.last.g, dir:x.last.d, ta:x.last.ta, age:Math.round((Date.now()-x.last.t)/60000),
+    series:x.series||[], link:"https://meteo.data.gouv.fr"}))};
+}
+// stations Météo-France autour du spot : les plus proches avec un relevé de vent
+function beaconsFor(s, max=3){
+  return (state.live[liveKey(s)]?.list || []).filter(x=>x.d<=LIVE_RADIUS && x.w!=null).sort((a,b)=>a.d-b.d).slice(0,max);
+}
+const readBeacon = x => x;
+const ageTxt = m => m<60 ? `il y a ${m} min` : m<48*60 ? `il y a ${Math.round(m/60)} h` : `il y a ${Math.round(m/1440)} j`;
+// petite courbe du vent moyen et des rafales sur les dernières heures
+function sparkline(series){
+  const P = series.filter(o=>o.w!=null); if(P.length<3) return "";
+  const W = 190, H = 46, t0 = P[0].t, t1 = P[P.length-1].t, mx = Math.max(10, ...P.map(o=>o.g??o.w));
+  const x = t => ((t-t0)/Math.max(1,t1-t0)*W).toFixed(1), y = v => (H-2-(v/mx)*(H-6)).toFixed(1);
+  const line = k => P.filter(o=>o[k]!=null).map((o,i)=>`${i?"L":"M"}${x(o.t)},${y(o[k])}`).join("");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Vent sur les ${Math.round((t1-t0)/36e5)} dernières heures">
+    <path d="${line("g")}" fill="none" stroke="#9AA0AC" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <path d="${line("w")}" fill="none" stroke="#111318" stroke-width="2"/></svg>
+    <div class="muted" style="font-size:11px;display:flex;justify-content:space-between"><span>${hm(new Date(t0))}</span><span>trait plein : moyen, pointillés : rafales</span><span>${hm(new Date(t1))}</span></div>`;
+}
+
+/* ================= Marée : modèle Open-Meteo calé sur des marées officielles (v0) ================= */
+const TIDE_REF_KEY = "wingfoil_tide_ref_v1";
+const TIDE_REF_DEFAULT = `03/10/2026 03h42 2,14
+03/10/2026 10h12 5,04 53
+03/10/2026 16h20 2,28
+03/10/2026 23h50 4,88 46
+04/10/2026 04h46 2,55
+04/10/2026 12h31 5,03 41
+04/10/2026 17h38 2,55
+05/10/2026 01h17 4,99 40
+05/10/2026 06h10 2,72
+05/10/2026 13h49 5,26 43
+05/10/2026 19h11 2,47
+06/10/2026 02h25 5,25 48
+06/10/2026 07h39 2,52
+06/10/2026 14h51 5,58 55
+06/10/2026 20h29 2,07
+07/10/2026 03h20 5,56 62
+07/10/2026 08h50 2,07
+07/10/2026 15h42 5,88 70
+07/10/2026 21h28 1,62
+08/10/2026 04h04 5,81 77
+08/10/2026 09h45 1,62
+08/10/2026 16h23 6,10 83
+08/10/2026 22h17 1,25
+09/10/2026 04h40 5,99 87
+09/10/2026 10h33 1,28
+09/10/2026 16h57 6,22 91
+09/10/2026 23h00 1,03`;
+function tideRefText(){ try{ return localStorage.getItem(TIDE_REF_KEY) || TIDE_REF_DEFAULT; }catch(e){ return TIDE_REF_DEFAULT; } }
+function parseTideRef(txt){
+  const out = [], y0 = new Date().getFullYear();
+  String(txt||"").split(/\n+/).forEach(line=>{
+    const m = line.match(/(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\s+(\d{1,2})\s*[h:]\s*(\d{2})\s+(\d+(?:[.,]\d+)?)\s*m?(?:\s+(\d{2,3}))?/i);
+    if(!m) return;
+    let y = m[3] ? +m[3] : y0; if(y<100) y += 2000;
+    out.push({t:+new Date(y, +m[2]-1, +m[1], +m[4], +m[5]), h:parseFloat(m[6].replace(",",".")), coef:m[7]?+m[7]:null});
+  });
+  out.sort((a,b)=>a.t-b.t);
+  out.forEach((e,i)=>{ const n=[out[i-1],out[i+1]].filter(x=>x && Math.abs(x.t-e.t)<9*3600e3); e.hi = n.length ? n.every(x=>e.h>x.h) : e.h>3.6; });
+  return out;
+}
+function calibrate(ext, ref){
+  const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
+  const pairs = [];
+  ref.forEach(r=>{
+    let best = null;
+    ext.forEach(e=>{ if(e.hi!==r.hi) return; const dt=r.t-e.t; if(Math.abs(dt)<=4*3600e3 && (!best || Math.abs(dt)<Math.abs(best.dt))) best={e,dt}; });
+    if(best) pairs.push({r, e:best.e, dt:best.dt});
+  });
+  if(pairs.length<2 || !pairs.some(p=>p.r.hi) || !pairs.some(p=>!p.r.hi)) return null;
+  const fit = P => {
+    const mx = avg(P.map(p=>p.e.v)), my = avg(P.map(p=>p.r.h));
+    const sxx = P.reduce((s,p)=>s+(p.e.v-mx)**2,0);
+    if(P.length<3 || sxx<1e-4) return null;
+    const k = P.reduce((s,p)=>s+(p.e.v-mx)*(p.r.h-my),0)/sxx;
+    return k>0 ? {k, z0:my-k*mx} : null;
+  };
+  const glob = fit(pairs) || (()=>{ const mx=avg(pairs.map(p=>p.e.v)), my=avg(pairs.map(p=>p.r.h)); return {k:1, z0:my-mx}; })();
+  const by = hi => {
+    const P = pairs.filter(p=>p.r.hi===hi);
+    return {lag: P.length ? avg(P.map(p=>p.dt)) : avg(pairs.map(p=>p.dt)), map: fit(P) || glob};
+  };
+  const HI = by(true), LO = by(false);
+  const cor = e => { const c = e.hi ? HI : LO; return {hi:e.hi, t:e.t+c.lag, h:c.map.z0 + c.map.k*e.v}; };
+  const us = [];
+  ref.forEach((r,i)=>{
+    if(!r.hi || !r.coef) return;
+    const lows = [ref[i-1], ref[i+1]].filter(x=>x && !x.hi && Math.abs(x.t-r.t)<9*3600e3);
+    if(lows.length) us.push((r.h - avg(lows.map(x=>x.h))) / (2*r.coef/100));
+  });
+  const errT = avg(pairs.map(p=>Math.abs(cor(p.e).t - p.r.t)))/60000;
+  const errH = avg(pairs.map(p=>Math.abs(cor(p.e).h - p.r.h)));
+  return {cor, lagHi:HI.lag, lagLo:LO.lag, U: us.length ? avg(us) : 2.72, n:pairs.length, errT, errH};
+}
+async function fetchTide(){
+  const url = past => `https://marine-api.open-meteo.com/v1/marine?latitude=${TIDE_PT.lat}&longitude=${TIDE_PT.lon}&hourly=sea_level_height_msl&timezone=Europe%2FParis&past_days=${past}&forecast_days=8`;
+  let r = await fetch(url(92));
+  if(!r.ok) r = await fetch(url(31));
+  if(!r.ok) throw new Error("erreur "+r.status);
+  const H = (await r.json()).hourly;
+  const P = H.time.map((t,i)=>({t:+new Date(t), v:H.sea_level_height_msl[i]})).filter(p=>p.v!=null);
+  if(P.length < 48) throw new Error("données insuffisantes");
+  let ext = [];
+  for(let i=1;i<P.length-1;i++){
+    const a=P[i-1].v, b=P[i].v, c=P[i+1].v;
+    const hi = b>a && b>=c, lo = b<a && b<=c;
+    if(!hi && !lo) continue;
+    const den = a-2*b+c, off = den ? 0.5*(a-c)/den : 0;
+    ext.push({hi, t:P[i].t + off*3600e3, v:b - 0.25*(a-c)*off});
+  }
+  const clean = [];
+  for(const e of ext){
+    const last = clean[clean.length-1];
+    if(last && last.hi===e.hi){ if(e.hi ? e.v>last.v : e.v<last.v) clean[clean.length-1]=e; }
+    else clean.push(e);
+  }
+  state.tide = {P, ext:clean};
+  state.tideModel = null;
+}
+/* Marée par spot : port de référence le plus proche via la fonction Supabase « maree » (api-maree.fr, CC BY 4.0). */
+state.tides = {};
+const MAREE_URL = SUPABASE_URL.startsWith("https://") ? SUPABASE_URL.replace(/\/$/,"") + "/functions/v1/maree" : null;
+async function fetchTideSpot(s){
+  if(!MAREE_URL) throw new Error("marée non configurée");
+  const r = await fetch(`${MAREE_URL}?lat=${(+s.lat).toFixed(3)}&lon=${(+s.lon).toFixed(3)}`);
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok || !j || j.error){
+    const err = r.status===401 ? "fonction Supabase « maree » protégée : désactive « Enforce JWT verification »" : r.status===404 ? "fonction Supabase « maree » introuvable" : r.status===503 ? "clé api-maree.fr pas encore renseignée dans les secrets Supabase" : (j && (j.error||j.msg||j.message)) || `erreur ${r.status}`;
+    state.tides[s.id] = {...(state.tides[s.id]||{}), err, at:Date.now()};
+    throw new Error(err);
+  }
+  if(j.stations){ const err = "la fonction Supabase « maree » contient le code de « obs » : recolle le bon fichier"; state.tides[s.id] = {err, at:Date.now()}; throw new Error(err); }
+  if(!j.site){ state.tides[s.id] = {none: j.reason || "pas de port de référence proche", at:Date.now()}; return; }
+  state.tides[s.id] = { at:Date.now(), site:j.site, km:j.km, attribution:j.attribution,
+    E: (j.extrema||[]).map(e=>({t:Date.parse(e.t), hi:e.type==="PM", h:e.h, coef:e.coef})).filter(e=>!isNaN(e.t)).sort((a,b)=>a.t-b.t),
+    P: (j.levels||[]).map(p=>({t:Date.parse(p.t), h:p.h})).filter(p=>!isNaN(p.t) && p.h!=null).sort((a,b)=>a.t-b.t) };
+}
+function tideModel(s){ const T = s && state.tides[s.id]; return T && T.E && T.E.length ? T : null; }
+// marée à un instant pour un spot : hauteur (courbe toutes les 30 min), sens, coefficient de la marée en cours, proximité de la PM
+function tideAt(ms, s){
+  const T = tideModel(s); if(!T) return null;
+  const E = T.E, i1 = E.findIndex(e=>e.t>ms);
+  if(i1<=0) return null;
+  const a = E[i1-1], b = E[i1];
+  let h = null; const P = T.P;
+  if(P && P.length){ const k = P.findIndex(p=>p.t>=ms); if(k>0){ const p0=P[k-1], p1=P[k]; h = p0.h + (p1.h-p0.h)*(ms-p0.t)/(p1.t-p0.t); } else if(k===0) h = P[0].h; }
+  if(h==null){ const f = (ms-a.t)/(b.t-a.t); h = a.h + (b.h-a.h)*(1-Math.cos(Math.PI*f))/2; }
+  const hiNear = [a,b].filter(e=>e.hi).sort((x,y)=>Math.abs(x.t-ms)-Math.abs(y.t-ms))[0];
+  const coef = (b.hi ? b.coef : a.coef) ?? hiNear?.coef ?? null;
+  const nearPM = hiNear ? Math.abs(hiNear.t-ms) <= 1.5*3600e3 : false;
+  return { h, rising: b.hi, coef, nearPM };
+}
+
+/* ================= Croisement des modèles et fiabilité ================= */
+function consensusAt(F, t){
+  const vals = MODELS.map(m=>F.models[m.key]?.map?.[t]).filter(o=>o && o.w!=null);
+  if(!vals.length) return null;
+  const ws = vals.map(o=>o.w), gs = vals.map(o=>o.g).filter(v=>v!=null), ds = vals.map(o=>o.d).filter(v=>v!=null);
+  let dspread = 0; for(let i=0;i<ds.length;i++) for(let j=i+1;j<ds.length;j++) dspread = Math.max(dspread, angDiff(ds[i],ds[j]));
+  return {n:vals.length, w:ws.reduce((a,b)=>a+b,0)/ws.length, g:gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:null,
+          d:circMean(ds), spread:Math.max(...ws)-Math.min(...ws), dspread};
+}
+// Fiabilité en % : écart de vitesse et de direction entre modèles, plafonnée quand peu de modèles couvrent l'échéance
+function reliability(spread, dspread, n){
+  let r = 100 - 7*Math.max(0, spread-2) - (dspread>45 ? 20 : 0);
+  if(n===2) r = Math.min(r, 85);
+  if(n<=1) r = Math.min(r, 50);
+  return Math.max(10, Math.min(98, Math.round(r)));
+}
+
+/* ================= Verdict par heure et par jour ================= */
+// une heure passe-t-elle les seuils du rider ? ok = tout bon, near = presque, tideFail = seule la marée manque
+function evalHour(s, F, t, T){
+  const c = consensusAt(F, t); if(!c) return null;
+  const M = F.marine && F.marine.map ? F.marine : null;
+  const sw = M ? M.map[t]?.h : null;
+  const sec = c.d!=null ? sector8(c.d) : null;
+  const windOk = c.w>=T.wmin && c.w<=T.wmax;
+  const windNear = c.w>=T.wmin-2 && c.w<=T.wmax+3;
+  const gustOk = c.g==null || ((T.gmin==null || c.g>=T.gmin) && (T.gmax==null || c.g<=T.gmax));
+  const gustNear = c.g==null || ((T.gmin==null || c.g>=T.gmin-3) && (T.gmax==null || c.g<=T.gmax+4));
+  const dirOk = !T.dirs || sec==null || T.dirs.includes(sec);
+  const per = M ? M.map[t]?.per : null;
+  const swellOk = sw==null || ((T.swellMin==null || sw>=T.swellMin) && (T.swellMax==null || sw<=T.swellMax));
+  const perOk = per==null || ((T.perMin==null || per>=T.perMin) && (T.perMax==null || per<=T.perMax));
+  let tideOk = true;
+  if(T.tide.on){
+    const td = tideAt(+new Date(t), s);
+    // plusieurs conditions de marée possibles : il suffit qu'une seule passe
+    if(td) tideOk = T.tide.list.some(q =>
+      !(q.hmin!=null && td.h<q.hmin) && !(q.hmax!=null && td.h>q.hmax) &&
+      !(q.cmin!=null && td.coef!=null && td.coef<q.cmin) && !(q.cmax!=null && td.coef!=null && td.coef>q.cmax) &&
+      !(q.moment==="montante" && !td.rising) && !(q.moment==="descendante" && td.rising) && !(q.moment==="pm" && !td.nearPM));
+  }
+  const tideBlocks = T.tide.on && T.tide.block && !tideOk;
+  const why = [];
+  // arrondi honnête : 13,6 nds sous un seuil de 14 s'écrit « 13,6 », pas « 14 »
+  const nds = (v, lim) => Math.round(v)!==lim ? String(Math.round(v)) : fr1(v<lim ? Math.floor(v*10)/10 : Math.ceil(v*10)/10);
+  if(c.w<T.wmin) why.push(`${nds(c.w, T.wmin)} nds, il t'en faut ${T.wmin}`);
+  if(c.w>T.wmax) why.push(`${nds(c.w, T.wmax)} nds, au-dessus de tes ${T.wmax}`);
+  if(c.g!=null && T.gmax!=null && c.g>T.gmax) why.push(`rafales ${nds(c.g, T.gmax)} nds, max ${T.gmax}`);
+  if(c.g!=null && T.gmin!=null && c.g<T.gmin) why.push(`rafales ${nds(c.g, T.gmin)} nds, min ${T.gmin}`);
+  if(!dirOk) why.push(`vent de ${sec}, direction non cochée`);
+  if(!swellOk) why.push(T.swellMin!=null && sw<T.swellMin ? `houle ${fr1(sw)} m, il t'en faut ${fr1(T.swellMin)}` : `houle ${fr1(sw)} m, max ${fr1(T.swellMax)}`);
+  if(!perOk) why.push(T.perMin!=null && per<T.perMin ? `période ${Math.round(per)} s, il t'en faut ${fr1(T.perMin)}` : `période ${Math.round(per)} s, max ${fr1(T.perMax)}`);
+  if(T.tide.on && !tideOk) why.push("marée hors de tes réglages");
+  const ok = windOk && gustOk && dirOk && swellOk && perOk && !tideBlocks;
+  const near = !ok && !tideBlocks && dirOk && swellOk && perOk && windNear && gustNear;
+  return {c, ok, near, tideMiss: T.tide.on && !tideOk, sw, why};
+}
+const dayOn = (k, T) => !!T.slots.days[new Date(k+"T12:00").getDay()]?.on;
+const inSlot = (t, T) => { const D = T.slots.days[new Date(t.slice(0,10)+"T12:00").getDay()]; if(!D || !D.on) return false;
+  const h = +t.slice(11,13); return D.r.some(([a,b]) => h>=a && h<b); };
+function hoursOf(F){
+  const set = new Set();
+  for(const m of MODELS){ const d=F.models[m.key]; if(d && d.times) d.times.forEach(t=>set.add(t)); }
+  return [...set].sort();
+}
+// verdict d'un jour : plus long créneau qui passe les seuils, 🔥 selon la place du vent dans la plage du rider
+function dayVerdict(s, F, day, T){
+  const nk = nowKeys();
+  if(!dayOn(day, T)) return {v:"off"};
+  const H = hoursOf(F).filter(t=>t.slice(0,10)===day && inSlot(t,T) && (day!==nk.day || t>=nk.hour))
+    .map(t=>({t, e:evalHour(s,F,t,T)})).filter(x=>x.e);
+  if(!H.length) return {v:"na", label:"Pas de prévision"};
+  const runs = (pred) => { const out=[]; let run=[]; H.forEach(x=>{ if(pred(x)) run.push(x); else { if(run.length) out.push(run); run=[]; } }); if(run.length) out.push(run); return out; };
+  const pickBest = rs => rs.sort((a,b)=> b.length-a.length || avgW(b)-avgW(a))[0];
+  const avgW = r => r.reduce((s,x)=>s+x.e.c.w,0)/r.length;
+  const mk = (run, v) => {
+    const spread = run.reduce((a,x)=>a+x.e.c.spread,0)/run.length, dsp = Math.max(...run.map(x=>x.e.c.dspread)), n = Math.min(...run.map(x=>x.e.c.n));
+    const w = avgW(run), gmax = Math.max(...run.map(x=>x.e.c.g ?? 0)), dir = circMean(run.map(x=>x.e.c.d).filter(d=>d!=null));
+    const h1 = +run[0].t.slice(11,13), h2 = +run[run.length-1].t.slice(11,13)+1;
+    let fl = 0;
+    if(v==="go"){
+      const lo = T.wmin + (T.wmax-T.wmin)*0.25, hi = T.wmax - (T.wmax-T.wmin)*0.25;
+      fl = (w>=lo && w<=hi && (T.gmax==null || gmax<=T.gmax) && (T.gmin==null || gmax>=T.gmin)) ? 3 : 2;
+      if(run.some(x=>x.e.tideMiss)) fl = Math.max(1, fl-1);
+    } else fl = 1;
+    const miss = run.find(x=>!x.e.ok || x.e.tideMiss);
+    return {v, fl, w, gmax, dir, h1, h2, rel: reliability(spread, dsp, n), n, why: miss ? miss.e.why.slice(0,2).join(", ") : ""};
+  };
+  const okRuns = runs(x=>x.e.ok);
+  const best = okRuns.length ? pickBest(okRuns) : null;
+  if(best && best.length>=2) return mk(best, "go");
+  const nearRuns = runs(x=>x.e.ok || x.e.near);
+  const bestNear = nearRuns.length ? pickBest(nearRuns) : null;
+  if((best && best.length===1) || (bestNear && bestNear.length>=2)) return mk(best && best.length===1 && !(bestNear && bestNear.length>=2) ? best : bestNear, "lim");
+  const top = H.slice().sort((a,b)=>a.e.why.length-b.e.why.length || b.e.c.w-a.e.c.w)[0];
+  return {v:"ko", w:Math.max(...H.map(x=>x.e.c.w)), gmax:Math.max(...H.map(x=>x.e.c.g ?? 0)), why: top.e.why.slice(0,2).join(", ")};
+}
+const flames = n => "🔥".repeat(n);
+const vRank = V => V.v==="go" ? 3000 + V.fl*100 + (V.h2-V.h1)*5 + V.rel/10 : V.v==="lim" ? 2000 + (V.h2-V.h1)*5 + V.rel/10 : V.v==="ko" ? 1000 + (V.w||0) : V.v==="na" ? 500 : 0;
+// verdict du jour pour chacun des sports du rider sur ce spot
+function dayVerdictsBySport(s, F, day, id){
+  const P = profilesFor(id);
+  return P.map((T,i)=>{ const V = dayVerdict(s,F,day,T); V.pi = i; V.sport = P.length>1 ? T.sport : null; return V; });
+}
+// le meilleur sport du jour, avec la liste des autres sports qui passent aussi (V.others)
+function dayVerdictAll(s, F, day, id){
+  const L = dayVerdictsBySport(s, F, day, id); let best = null;
+  L.forEach(V=>{ if(!best || vRank(V)>vRank(best)) best = V; });
+  best.others = L.filter(V=>V!==best && (V.v==="go"||V.v==="lim"));
+  return best;
+}
+const sportLow = id => { const n = sportName(id); return n===n.toUpperCase() ? n : n.toLowerCase(); };
+// « Wing + kite » dans une case : le meilleur sport, puis les autres qui passent aussi
+const sportsTag = V => !V.sport ? "" : sportName(V.sport) + (V.others && V.others.length ? (V.others.length>1 ? ` +${V.others.length}` : ` + ${sportLow(V.others[0].sport)}`) : "");
+// ciel, air, eau et marée sur le créneau d'une session
+function sessionMeta(s, F, day, V){
+  if(!F || V.h1==null) return null;
+  const ks = []; for(let h=V.h1; h<V.h2; h++) ks.push(`${day}T${pad(h)}:00`);
+  const val = (t,k) => { for(const m of MODELS){ const v = F.models[m.key]?.map?.[t]?.[k]; if(v!=null) return v; } return null; };
+  const nums = k => ks.map(t=>val(t,k)).filter(v=>v!=null);
+  const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+  const ta = avg(nums("ta")), rain = nums("p").reduce((x,y)=>x+y,0), cc = avg(nums("cc"));
+  const sky = rain>=1 ? ["🌧️","pluie"] : rain>=0.3 ? ["🌦️","averses"] : cc==null ? null : cc>=75 ? ["☁️","couvert"] : cc>=35 ? ["⛅","éclaircies"] : ["☀️","soleil"];
+  const M = F.marine && F.marine.map ? F.marine : null;
+  const sst = M ? avg(ks.map(t=>sstAt(M,t)).filter(v=>v!=null)) : null;
+  const mid = +new Date(`${day}T${pad(V.h1)}:00`) + (V.h2-V.h1)*1800e3, td = tideAt(mid, s);
+  const T = tideModel(s), t0 = +new Date(`${day}T${pad(V.h1)}:00`), t1 = +new Date(`${day}T${pad(V.h2)}:00`);
+  const ext = T ? T.E.filter(e=>e.t>=t0 && e.t<=t1) : [];
+  return {sky, ta, sst, coef: td?.coef ?? null, tide: td ? (td.rising?"montante":"descendante") : null,
+    ext: ext.map(e=>`${e.hi?"PM":"BM"} ${hm(new Date(e.t))}`).join(", ")};
+}
+const metaText = m => !m ? "" : [m.sky?m.sky[0]:"", m.ta!=null?`${Math.round(m.ta)}°C`:"", m.sst!=null?`eau ${Math.round(m.sst)}°C`:"", m.coef!=null?`coef ${m.coef}`:""].filter(Boolean).join(", ");
+const verdictText = V => V.v==="go" ? `🚀 Y a session${sportIn(V.sport)} ${flames(V.fl)}` : V.v==="lim" ? `🤞 Limite${sportIn(V.sport)}` : V.v==="ko" ? "🏠❌ Reste à la maison" : V.v==="off" ? "Pas dispo ce jour" : "Pas de prévision";
+const weekDays = () => { const out=[], d=new Date(); for(let i=0;i<7;i++){ out.push(dayKey(new Date(+d+i*864e5))); } return out; };
+
+/* ================= Chargement des données ================= */
+let busy = false;
+async function loadSpot(s){
+  const res = await Promise.allSettled(MODELS.map(m=>fetchModel(s,m)));
+  const models = {};
+  MODELS.forEach((m,i)=>{ models[m.key] = res[i].status==="fulfilled" ? res[i].value : {error:res[i].reason?.message||"indisponible"}; });
+  let marine; try{ marine = await fetchMarine(s); }catch(e){ marine = {error:e.message||"indisponible"}; }
+  const prev = state.fc[s.id];
+  if(prev) for(const k in models) if(models[k].error && prev.models?.[k] && !prev.models[k].error) models[k] = prev.models[k];
+  if(prev && marine.error && prev.marine && !prev.marine.error) marine = prev.marine;
+  state.fc[s.id] = {models, marine};
+  state.fcAt[s.id] = Date.now();
+}
+async function refresh(force){
+  if(busy) return; busy = true;
+  $("#status").textContent = "Actualisation…";
+  const now = Date.now(), jobs = [];
+  for(const s of mySpots()) if(force || !state.fc[s.id] || now-(state.fcAt[s.id]||0)>FC_TTL) jobs.push(loadSpot(s).catch(()=>{}));
+  for(const s of mySpots()){ const L = state.live[liveKey(s)]; if(force || !L || now-L.at>LIVE_TTL) jobs.push(fetchLive(s).catch(()=>{})); }
+  for(const s of mySpots()){ const T = state.tides[s.id]; if(force || !T || now-T.at>TIDE_TTL) jobs.push(fetchTideSpot(s).catch(()=>{})); }
+  await Promise.all(jobs);
+  render(true);
+  $("#status").textContent = "Mis à jour à "+hm(new Date());
+  busy = false;
+  if(!lsGet(TOUR_KEY,false) && route().name==="home" && Object.keys(state.fc).length && !tour.on) startTour();
+  else if(tour.on) tourPlace();
+}
+
+/* ================= Morceaux d'interface ================= */
+function shareText(s){
+  const link = siteBase() + "?via=spot#/spot/" + encodeURIComponent(s.id);
+  const F = state.fc[s.id], L = [`🌬️ Les prévs de ${s.name}`];
+  if(F) weekDays().forEach(k=>{
+    const V = dayVerdictAll(s,F,k,s.id), d = dayLabel(k);
+    if(V.v==="go"){ const t = metaText(sessionMeta(s,F,k,V)); L.push(`🚀 ${d}, ${V.h1}h-${V.h2}h : ${Math.round(V.w)} nds ${cap(V.dir)} ${flames(V.fl)}${sportIn(V.sport)} (fiab. ${V.rel} %)${t?"\n     "+t:""}`); }
+    else if(V.v==="lim") L.push(`🤞 ${d}, ${V.h1}h-${V.h2}h : ${Math.round(V.w)} nds ${cap(V.dir)}, limite`);
+    else if(V.v==="ko") L.push(`🏠 ${d} : ${Math.round(V.w)} nds max`);
+  });
+  L.push("", `Qui est chaud pour aller nav sur ${s.name} ? 🤙`, link);
+  return L.join("\n");
+}
+const shareUrl = s => "https://wa.me/?text=" + encodeURIComponent(shareText(s));
+const shareBtn = (s, small) => `<a class="btn wa${small?" sm":""}" data-share="${esc(s.id)}" href="${shareUrl(s)}" target="_blank" rel="noopener">${waIcon} ${small?"Partager":"Envoyer à mes potes"}</a>`;
+const waIcon = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>`;
+
+function aromeBlock(s){
+  const F = state.fc[s.id], ks = nextHourKeys(2), A = F?.models?.arome?.map || null;
+  const line = k => { const o = A?.[k];
+    return o==null ? `<tr><th scope="row">${+k.slice(11,13)} h</th><td colspan="3" class="muted">pas de donnée</td></tr>`
+      : `<tr><th scope="row">${+k.slice(11,13)} h</th><td><span class="kn" style="${chip(o.w)}">${Math.round(o.w)} nds</span></td><td>rafales ${r0(o.g)} nds</td><td>${arrow(o.d,14)} ${esc(DIR_NAMES[sector8(o.d)]||"")}</td></tr>`; };
+  return `<div class="arome"><p class="muted">Prévision AROME 1,3 km, la plus précise à court terme</p>
+    ${F ? `<table>${ks.map(line).join("")}</table>` : `<p class="muted">Chargement…</p>`}</div>`;
+}
+// direction en toutes lettres pour les phrases : « 19 nœuds d'ouest »
+const DIR_WORDS = {N:"du nord", NE:"de nord-est", E:"d'est", SE:"de sud-est", S:"du sud", SO:"de sud-ouest", O:"d'ouest", NO:"de nord-ouest"};
+const DIR_NAMES = {N:"Nord", NE:"Nord-est", E:"Est", SE:"Sud-est", S:"Sud", SO:"Sud-ouest", O:"Ouest", NO:"Nord-ouest"};
+const dirWords = d => d==null ? "" : DIR_WORDS[sector8(d)];
+const dayName = k => { const t = nowKeys().day; if(k===t) return "Aujourd'hui"; if(dayDiff(k,t)===1) return "Demain"; const s = new Date(k+"T12:00").toLocaleDateString("fr-FR",{weekday:"long"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+const shortDay = k => k===nowKeys().day ? "Auj." : dayLabel(k);
+function agreeText(V){
+  return V.n>=2 ? `Les ${V.n} modèles sont d'accord à ${V.rel} %.` : `Un seul modèle couvre ce jour, fiabilité ${V.rel} %.`;
+}
+function heroHtml(S){
+  const loaded = S.some(s=>state.fc[s.id]);
+  const hi = prenom() ? `Salut ${esc(prenom())}.` : "Salut.";
+  if(!loaded) return `<section class="hero" aria-labelledby="hero-t"><p class="hello">${hi}</p><h1 id="hero-t" class="hero-t">On regarde le ciel pour toi…</h1></section>`;
+  const nx = nextSession();
+  if(!nx){
+    let best = null;
+    for(const s of S){ const F = state.fc[s.id]; if(!F) continue;
+      for(const k of weekDays()){ const V = dayVerdictAll(s,F,k,s.id); if(V.v==="ko" && (!best || V.w>best.V.w)) best = {s,k,V}; } }
+    return `<section class="hero" aria-labelledby="hero-t"><p class="hello">${hi} Cette semaine :</p>
+      <h1 id="hero-t" class="hero-t">Rien de jouable sur tes créneaux.</h1>
+      ${best && best.V.why ? `<p class="hero-l">Au mieux ${esc(dayName(best.k).toLowerCase())} à ${esc(best.s.name)} : ${esc(best.V.why)}.</p>` : ""}
+      <div class="actions"><a class="btn" href="#/seuils/${esc((best||{s:S[0]}).s.id)}">Ajuster mes seuils</a></div></section>`;
+  }
+  const {s, k, V} = nx, m = sessionMeta(s, state.fc[s.id], k, V);
+  const facts = [];
+  if(m && m.sky) facts.push(["Ciel", m.sky[1].charAt(0).toUpperCase()+m.sky[1].slice(1)]);
+  if(m && m.ta!=null) facts.push(["Air", `${Math.round(m.ta)} °C`]);
+  if(m && m.sst!=null) facts.push(["Eau", `${Math.round(m.sst)} °C`]);
+  if(m && (m.coef!=null || m.tide)) facts.push(["Marée", [m.coef!=null?`Coef ${m.coef}`:"", m.tide||"", m.ext||""].filter(Boolean).join(", ")]);
+  return `<section class="hero" aria-labelledby="hero-t">
+    <p class="hello">${hi} Ta prochaine session :</p>
+    <h1 id="hero-t" class="hero-t">${esc(dayName(k))}, de ${V.h1} h à ${V.h2} h, à ${esc(s.name)}${esc(sportIn(V.sport))}.</h1>
+    <p class="hero-l">${Math.round(V.w)} nœuds ${esc(dirWords(V.dir))}, rafales à ${Math.round(V.gmax)} nœuds. ${esc(agreeText(V))} <span aria-label="${esc(verdictText(V))}">🚀 ${flames(V.fl)}</span></p>
+    ${facts.length?`<dl class="facts">${facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>`:""}
+    <div class="actions"><a class="btn primary" data-share="${esc(s.id)}" href="${shareUrl(s)}" target="_blank" rel="noopener">${waIcon} Envoyer à mes potes</a>
+      <a class="btn" href="#/spot/${esc(s.id)}/${k}">Voir le détail heure par heure</a></div>
+  </section>`;
+}
+// tableau 3 spots × 7 jours : vent moyen, rafales en exposant, verdict et créneau, fiabilité
+function weekTable(S){
+  const days = weekDays(), nx = nextSession();
+  const head = days.map(k=>`<th scope="col" class="${nx&&nx.k===k?"is-next":""}">${esc(shortDay(k))}</th>`).join("");
+  const rows = S.map(s=>{
+    const F = state.fc[s.id];
+    const cells = days.map(k=>{
+      if(!F) return `<td class="wc na"><span class="wc-w">…</span></td>`;
+      const V = dayVerdictAll(s,F,k,s.id), href = `#/spot/${esc(s.id)}/${k}`, isNext = nx && nx.s.id===s.id && nx.k===k;
+      if(V.v==="off") return `<td class="wc off"><a href="${href}"><span class="wc-v">pas dispo</span></a></td>`;
+      if(V.v==="na") return `<td class="wc na"><span class="wc-w">–</span></td>`;
+      const pale = V.v==="ko", g = V.gmax ? Math.round(V.gmax) : null;
+      const style = pale ? "" : ` style="${chip(V.w)}"`;
+      const verdict = V.v==="go" ? `${flames(V.fl)} ${V.h1}–${V.h2} h` : V.v==="lim" ? `🤞 ${V.h1}–${V.h2} h` : "";
+      const label = `${dayLabel(k)}, ${s.name} : ${verdictText(V)}, ${Math.round(V.w)} nœuds${g?`, rafales ${g}`:""}${V.rel?`, fiabilité ${V.rel} %`:""}${V.why?`. ${V.why}`:""}`;
+      return `<td class="wc ${V.v}${isNext?" is-next":""}"${style}><a href="${href}" title="${esc(label)}" aria-label="${esc(label)}">
+        <span class="wc-w"><b>${Math.round(V.w)}</b>${g?`<sup>${g}</sup>`:""}<small>nds</small></span>
+        <span class="wc-v">${verdict||"&nbsp;"}</span>
+        ${V.rel?`<span class="wc-r">${V.sport&&(V.v==="go"||V.v==="lim")?esc(sportsTag(V)):"fiab."} ${V.rel} %</span>`:""}</a></td>`;
+    }).join("");
+    return `<tr><th scope="row"><a href="#/spot/${esc(s.id)}">${esc(s.name)}</a></th>${cells}</tr>`;
+  }).join("");
+  return `<section class="week-s" aria-labelledby="week-t">
+    <div class="sec-h"><h2 id="week-t">Ta semaine sur tes spots</h2><p class="muted">Vent moyen max sur tes créneaux, rafales en exposant, fiabilité en bas de case</p></div>
+    <div class="wt-wrap"><table class="wt"><thead><tr><th scope="col"><span class="sr">Spot</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="wt-legend"><span>🔥 à 🔥🔥🔥 Y a session, selon tes seuils</span><span>🤞 Limite : ça peut passer</span><span>Case pâle : reste à la maison</span><span><i class="ring" aria-hidden="true"></i>Ta prochaine session</span></div>
+    ${scaleHtml()}
+    ${nlLine()}
+  </section>`;
+}
+function scaleHtml(){
+  const stops = W_STOPS.filter(x=>x[0]<=40).map(([k,c])=>`rgb(${c.join(",")}) ${(k/40*100).toFixed(1)}%`).join(", ");
+  return `<div class="scale" aria-hidden="true"><div class="scale-bar" style="background:linear-gradient(90deg, ${stops})"></div>
+    <div class="scale-t"><span>0</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>40 nds</span></div></div>`;
+}
+function nlLine(){
+  if((nl && nl.token) || (nl && nl.pending && nl.status==="queued")) return `<p class="nl-line">Ta newsletter du dimanche est calculée avec tes réglages du moment : tes spots, tes créneaux, tes seuils de vent et de marée. Change-les quand tu veux, la suivante en tiendra compte. <a href="#/seuils/${esc((mySpots()[0]||{}).id||"")}">Modifier mes seuils</a></p>`;
+  if(nl && nl.pending) return `<p class="nl-line">Confirme ta newsletter : clique sur le lien envoyé à ${esc(nl.email)}. <a href="#/newsletter">Renvoyer l'email</a></p>`;
+  return `<p class="nl-line">Reçois ce tableau chaque dimanche soir par email pour préparer ta semaine : il est calculé avec tes dispos, tes seuils de vent et de marée. <a href="#/newsletter">M'inscrire à la newsletter de mon spot</a></p>`;
+}
+// « En ce moment » : relevé, AROME, marée, webcam, par spot
+function nowHtml(S){
+  return `<section class="now-s" aria-labelledby="now-t"><h2 id="now-t">En ce moment</h2>
+    <div class="now-g">${S.map(s=>{
+      const b = beaconsFor(s,1)[0], A = state.fc[s.id]?.models?.arome?.map, ks = nextHourKeys(2), o0 = A?.[nowKeys().hour];
+      const live = b || (o0 ? {w:o0.w, g:o0.g, dir:o0.d, model:true} : null);
+      const src = b ? `Station Météo-France ${b.name.toLowerCase().replace(/(^|[\s-])\S/g, c=>c.toUpperCase())}, à ${fr1(b.d)} km, ${ageTxt(b.age)}`
+        : state.liveErr ? `Vent en direct indisponible : ${state.liveErr}` : o0 ? "Pas de station à moins de 10 km : vent du modèle AROME" : "Recherche des stations…";
+      const arome = A ? "AROME : " + ks.map(k=>A[k]?`${+k.slice(11,13)} h ${Math.round(A[k].w)} nds`:null).filter(Boolean).join(", ") : "";
+      const M = state.fc[s.id]?.marine, sst = sstAt(M, nowKeys().hour), C = camsFor(s.id);
+      return `<article class="now-c">
+        <h3><a href="#/spot/${esc(s.id)}">${esc(s.name)}</a></h3>
+        ${live ? `<div class="now-w"><span class="now-n" style="${chip(live.w)}"><b>${Math.round(live.w)}</b><small>nds</small></span>
+          <span><span class="now-d">${arrow(live.dir,14)} ${esc(DIR_NAMES[sector8(live.dir)]||"")}</span><br><span class="muted">rafales ${r0(live.g)} nds</span></span></div>` : ""}
+        <p class="muted">${esc(src)}</p>
+        ${arome?`<p>${esc(arome)}</p>`:""}
+        <p>${esc(tideSentence(s))}${sst!=null?`. Eau à ${Math.round(sst)} °C`:""}</p>
+        ${C.length ? `<figure class="cam-home"><div class="screen"><button type="button" class="primary" data-play="${esc(C[0].id)}">${camIcon} Lancer la webcam</button></div>
+          <figcaption>${esc(C[0].name)}${C.length>1?`, <a href="#/spot/${esc(s.id)}">${C.length-1} autre${C.length>2?"s":""} sur la page du spot</a>`:""}</figcaption></figure>`
+          : `<a class="cam-home cam-empty" href="#/spot/${esc(s.id)}">${camIcon} Pas encore de webcam ici. Ajouter une webcam</a>`}
+      </article>`; }).join("")}</div></section>`;
+}
+const camIcon = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>`;
+function tideSentence(s){
+  const R = state.tides[s.id];
+  if(R && R.none) return "Pas de port de référence pour la marée";
+  const td = tideAt(Date.now(), s); if(!td) return R && R.err ? "Marée indisponible" : "Marée : chargement…";
+  const T = tideModel(s), nx = T.E.find(e=>e.t>Date.now());
+  return `Marée ${td.rising?"montante":"descendante"}, ${fr1(td.h)} m${td.coef?`, coef ${td.coef}`:""}${nx?`, ${nx.hi?"pleine mer":"basse mer"} à ${hm(new Date(nx.t)).replace(":"," h ")}`:""}`;
+}
+function viewHome(){
+  const S = mySpots();
+  if(!S.length) return viewSpots(true);
+  return `${heroHtml(S)}${weekTable(S)}${nowHtml(S)}
+    <div class="share-app"><div><h2>Tes potes rident aussi ?</h2><p>Envoie-leur Spotiwind : chacun règle ses spots et ses seuils, et reçoit sa propre newsletter.</p></div>${shareAppBtn("primary")}</div>
+    <p class="tour-l"><button type="button" class="linkbtn" id="tour-start">Revoir le tuto</button></p>`;
+}
+
+const tcase = t => String(t||"").toLowerCase().replace(/(^|[\s\-'’])(\p{L})/gu,(m,p,c)=>p+c.toUpperCase()).replace(/\b(De|Du|La|Le|Les|Des|Sur|En)\b/g,(m,w,i)=>i?w.toLowerCase():w);
+function liveCards(s){
+  const out = beaconsFor(s).map(r=>`<article class="now-c live-c">
+      <h3>${esc(tcase(r.name))}</h3>
+      <div class="now-w"><span class="now-n" style="${chip(r.w)}"><b>${r0(r.w)}</b><small>nds</small></span>
+        <span class="now-d">${arrow(r.dir,16)} ${esc(DIR_NAMES[sector8(r.dir)]||"")}<br><span class="muted">rafales ${r0(r.g)} nds</span></span></div>
+      <p class="muted">Station Météo-France à ${fr1(r.d)} km, mesure ${ageTxt(r.age)}${r.ta!=null?`, air à ${fr1(r.ta)} °C`:""}.</p>
+      ${r.age>60?`<p class="err">Relevé ancien : la station n'a rien envoyé depuis plus d'une heure.</p>`:""}
+      ${sparkline(r.series)}</article>`);
+  if(out.length) return `<div class="live-g">${out.join("")}</div><p class="muted" style="margin-top:12px">Relevés Météo-France toutes les 6 minutes, en nœuds.</p>`;
+  return `<p class="muted">${state.liveErr?`Vent en direct indisponible : ${esc(state.liveErr)}.`:state.live[liveKey(s)]?"Pas de station Météo-France à moins de 10 km : on s'appuie sur les prévisions.":"Recherche des stations Météo-France…"}</p>`;
+}
+function camsSection(s){
+  const C = camsFor(s.id);
+  return `<div class="grid3">${C.map(c=>`<article class="spot">
+      <div class="row-h" style="padding:0 0 10px"><div><h3>${esc(c.name)}</h3></div>
+        <div style="display:flex;gap:12px;align-items:center"><a href="${esc(safeUrl(c.page||c.url)||"#")}" target="_blank" rel="noopener noreferrer" style="font-size:13px">Ouvrir</a>
+        <button data-camdel="${esc(c.id)}" aria-label="Retirer la webcam ${esc(c.name)}" style="min-height:32px;padding:2px 10px">Retirer</button></div></div>
+      <div class="screen"><button class="primary" data-play="${esc(c.id)}">Lancer la webcam</button></div></article>`).join("")}</div>
+    <details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Ajouter une webcam</summary>
+      <p class="muted">Adresse du lecteur intégrable (Skaping : se termine souvent par /video ou /live ; Viewsurf : adresse joada.net du lecteur).</p>
+      <div class="inl"><label>Nom <input type="text" id="c-name" style="width:200px"></label>
+      <label style="flex:1">Adresse <input type="text" id="c-url" style="width:100%" placeholder="https://www.skaping.com/.../video"></label>
+      <button class="primary" id="c-add" data-spot="${esc(s.id)}">Ajouter</button></div><p id="c-err" class="err" role="alert"></p></details>
+    <p class="muted">La vidéo ne se charge que si tu la lances, pour économiser ta 4G.</p>`;
+}
+function tideSection(s){
+  const R = state.tides[s.id], T = tideModel(s);
+  if(R && R.none) return `<div class="card"><p class="muted" style="margin:0">Pas de port de référence à moins de 25 km : la marée n'est pas prise en compte pour ce spot (normal en Méditerranée).</p></div>`;
+  if(!T) return `<div class="card">${R&&R.err?`<p class="err">Marée indisponible : ${esc(R.err)}</p>`:`<span class="muted">Chargement…</span>`}</div>`;
+  const now = Date.now(), td = tideAt(now, s), next = T.E.filter(e=>e.t>now).slice(0,4);
+  return `<div class="card"><div class="tide-now">
+      <span class="fact"><b>${td?(td.rising?"↗ Montante":"↘ Descendante"):"–"}</b><span>${esc(T.site.name)}, à ${fr1(T.km)} km</span></span>
+      ${td&&td.coef?`<span class="fact"><b>${td.coef}</b><span>coefficient</span></span>`:""}
+      ${td?`<span class="fact"><b>${fr1(td.h)} m</b><span>hauteur d'eau</span></span>`:""}
+    </div>
+    <div class="chips">${next.map(e=>`<span>${e.hi?"Pleine mer":"Basse mer"} ${esc(dayLabel(dayKey(new Date(e.t))))} ${hm(new Date(e.t))}${e.hi&&e.coef?`, coef ${e.coef}`:""}, ${fr1(e.h)} m</span>`).join("")}</div>
+    ${tideCurve(T)}
+    <p class="muted" style="margin:8px 0 0">Prédictions calculées (atlas Ifremer / PREVIMER), coefficients non officiels : ne pas utiliser pour la navigation. <a href="https://maree.info/" target="_blank" rel="noopener">Horaires officiels SHOM sur marée.info</a></p></div>`;
+}
+// courbe de marée sur 36 h, avec l'instant présent
+function tideCurve(T){
+  const now = Date.now(), P = (T.P||[]).filter(p=>p.t>=now-6*36e5 && p.t<=now+30*36e5);
+  if(P.length<4) return "";
+  const W = 600, H = 90, t0 = P[0].t, t1 = P[P.length-1].t, mn = Math.min(...P.map(p=>p.h)), mx = Math.max(...P.map(p=>p.h));
+  const x = t => ((t-t0)/(t1-t0)*W).toFixed(1), y = h => (H-6-(h-mn)/Math.max(.1,mx-mn)*(H-16)).toFixed(1);
+  const d = P.map((p,i)=>`${i?"L":"M"}${x(p.t)},${y(p.h)}`).join("");
+  const nowX = x(now);
+  return `<svg class="tidecurve" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Courbe de marée sur 36 heures">
+    <path d="${d} L${W},${H} L0,${H} Z" fill="#E3F1F7"/><path d="${d}" fill="none" stroke="#2F7FA8" stroke-width="2"/>
+    <line x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" stroke="#111318" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="${Math.min(W-40,+nowX+4)}" y="12" font-size="11" fill="#111318">maintenant</text></svg>`;
+}
+function frise(s, F, day, T){
+  const cols = hoursOf(F).filter(t=>t.slice(0,10)===day && +t.slice(11,13)>=7 && +t.slice(11,13)<=21);
+  if(!cols.length) return `<p class="muted">Pas de prévision horaire pour ce jour.</p>`;
+  const M = F.marine && F.marine.map ? F.marine : null;
+  const row = (label, cls, f) => `<tr class="${cls||""}"><th class="lab">${label}</th>${cols.map(f).join("")}</tr>`;
+  const cW = v => v==null ? `<td class="na"></td>` : `<td class="v" style="${chip(v)}">${Math.round(v)}</td>`;
+  const cD = d => d==null ? `<td class="na"></td>` : `<td title="${cap(d)} ${Math.round(d)}°">${arrow(d,14)}</td>`;
+  let h = `<table><tr><th class="lab">Heure</th>${cols.map(t=>`<th>${+t.slice(11,13)}h</th>`).join("")}</tr>`;
+  h += row(`<b>Pour toi</b>`, "", t=>{ const e = evalHour(s,F,t,T); const sl = inSlot(t,T);
+    if(!e) return `<td class="na"></td>`;
+    const em = e.ok ? "🚀" : e.near ? "🤞" : "🏠";
+    return `<td class="pt" style="background:${!sl?"#F1F2F5":e.ok?"#111318":e.near?"#9AA0AC":"#E3E6EC"};color:${e.ok&&sl?"#fff":"#111318"}" title="${sl?"":"hors de tes créneaux"}">${sl?em:""}</td>`; });
+  h += row(`<b>Fiabilité</b> %`, "", t=>{ const c=consensusAt(F,t); return c?`<td>${reliability(c.spread,c.dspread,c.n)}</td>`:`<td class="na"></td>`; });
+  h += row(`<b>Moyenne</b> nds`, "grp", t=>{ const c=consensusAt(F,t); return c?`<td class="v" style="${chip(c.w)}" title="${c.n} modèle(s), écart ${fr1(c.spread)} nds">${Math.round(c.w)}</td>`:`<td class="na"></td>`; });
+  h += row("rafales", "", t=>{ const c=consensusAt(F,t); return cW(c?.g); });
+  h += row("direction", "", t=>{ const c=consensusAt(F,t); return cD(c?.d); });
+  for(const m of MODELS){
+    const d = F.models[m.key];
+    if(!d || d.error){ h += `<tr class="grp"><th class="lab"><b>${m.label}</b></th><td class="msg" colspan="${cols.length}">${esc(d?.error||"indisponible")}</td></tr>`; continue; }
+    const g = t => d.map[t] || {};
+    h += row(`<b>${m.label}</b> nds`, "grp", t=>cW(g(t).w));
+    h += row("rafales", "", t=>cW(g(t).g));
+  }
+  if(M){
+    const g = t => M.map[t] || {};
+    const mName = k => (WAVE_MODELS.find(m=>m.key===k)||{label:k}).label;
+    h += row(`<b>Houle</b> m`, "grp", t=>{ const c=g(t), v=c.h; return v==null?`<td class="na"></td>`:`<td class="v" style="${schip(v)}" title="${esc(Object.entries(c.hs||{}).map(([k,x])=>`${mName(k)} : ${fr1(x)} m`).join(", ")||"un seul modèle")}">${v.toFixed(1)}</td>`; });
+    h += row("période de pic s", "", t=>{ const v=g(t).per; return v==null?`<td class="na"></td>`:`<td>${Math.round(v)}</td>`; });
+    if(cols.some(t=>g(t).h2!=null && g(t).h2>=0.2)) h += row("houle 2 m", "", t=>{ const c=g(t); return c.h2==null||c.h2<0.2?`<td class="na"></td>`:`<td title="période ${c.per2!=null?Math.round(c.per2)+" s":"?"}">${c.h2.toFixed(1)}</td>`; });
+    h += row("fiab. houle %", "", t=>{ const r=swellRel(g(t)); return r==null?`<td class="na"></td>`:`<td>${r}</td>`; });
+    h += row("eau °C", "", t=>{ const v=sstAt(M,t); return v==null?`<td class="na"></td>`:`<td>${Math.round(v)}</td>`; });
+  }
+  if(tideModel(s)) h += row(`<b>Marée</b> m`, "grp", t=>{ const td=tideAt(+new Date(t), s); return td?`<td title="${td.rising?"montante":"descendante"}${td.coef?", coef "+td.coef:""}">${fr1(td.h)}${td.rising?"↗":"↘"}</td>`:`<td class="na"></td>`; });
+  const wx = (t,k) => { for(const m of MODELS){ const v=F.models[m.key]?.map?.[t]?.[k]; if(v!=null) return v; } return null; };
+  h += row(`<b>Air</b> °C`, "grp", t=>{ const v=wx(t,"ta"); return v==null?`<td class="na"></td>`:`<td>${Math.round(v)}</td>`; });
+  h += row("ciel", "", t=>{ const p=wx(t,"p"), cc=wx(t,"cc"); if(p==null&&cc==null) return `<td class="na"></td>`;
+    return `<td title="${p!=null?fr1(p)+" mm":""}">${p!=null&&p>=0.3?"🌧":cc!=null&&cc>=70?"☁️":cc!=null&&cc>=30?"⛅":"☀️"}</td>`; });
+  h += `</table>`;
+  const notes = [];
+  if(F.marine && F.marine.error) notes.push(`Houle indisponible : ${F.marine.error}.`);
+  else if(M && M.offshore===true) notes.push(`Houle et température de l'eau calculées à environ ${M.km} km du spot, au large : le spot peut être plus abrité.`);
+  else if(M && M.offshore==="sst") notes.push(`Température de l'eau prise à environ ${M.sstKm} km du spot, au large.`);
+  if(M && M.models) notes.push(M.models.length ? `Houle : moyenne de ${M.models.map(k=>(WAVE_MODELS.find(m=>m.key===k)||{label:k}).label).join(", ")}, période de pic.` : "Houle : un seul modèle disponible ici.");
+  return `<div class="frise">${h}</div>${notes.length?`<p class="muted">${esc(notes.join(" "))}</p>`:""}`;
+}
+function seuilsSentence(T){
+  const p = [`vent de ${T.wmin} à ${T.wmax} nds`];
+  if(T.gmin!=null || T.gmax!=null) p.push(T.gmin!=null && T.gmax!=null ? `rafales de ${T.gmin} à ${T.gmax} nds` : T.gmax!=null ? `rafales jusqu'à ${T.gmax} nds` : `rafales d'au moins ${T.gmin} nds`);
+  p.push(T.dirs.length===8 ? "toutes directions" : `directions ${T.dirs.join(", ")}`);
+  const rng = (a,b,u) => a!=null && b!=null ? `de ${fr1(a)} à ${fr1(b)} ${u}` : a!=null ? `d'au moins ${fr1(a)} ${u}` : `jusqu'à ${fr1(b)} ${u}`;
+  if(T.swellMin!=null || T.swellMax!=null) p.push(`houle ${rng(T.swellMin,T.swellMax,"m")}`);
+  if(T.perMin!=null || T.perMax!=null) p.push(`période ${rng(T.perMin,T.perMax,"s")}`);
+  if(T.tide.on) p.push(T.tide.list.length>1 ? `${T.tide.list.length} conditions de marée` : "marée prise en compte");
+  return "Tes seuils : " + p.join(", ") + ".";
+}
+function viewSpot(id, day){
+  const s = spotById(id);
+  if(!s) return `<p>Spot introuvable. <a href="#/">Retour à l'accueil</a></p>`;
+  const F = state.fc[s.id], days = weekDays(), P = profilesFor(s.id);
+  if(!day || !days.includes(day)) day = state.sel[s.id] || days[0];
+  state.sel[s.id] = day;
+  const V = F ? dayVerdictAll(s,F,day,s.id) : null, T = thFor(s.id, V ? V.pi||0 : 0);
+  const thTxt = P.length>1 ? P.map(x=>`${sportName(x.sport)||"Tous sports"} : ${seuilsSentence(x).replace(/^Tes seuils : /,"")}`).join(" ") : seuilsSentence(T);
+  return `
+    <div class="spot-h"><div><h1>${esc(s.name)}</h1><p class="muted">${esc(thTxt)} <a href="#/seuils/${esc(s.id)}">Modifier mes seuils</a></p></div>
+      <div class="actions">${shareBtn(s)}</div></div>
+    <h2 class="sec-t">Ta semaine</h2>
+    ${F ? `<div class="days">${days.map(k=>{ const W = dayVerdictAll(s,F,k,s.id); const pale = !(W.v==="go"||W.v==="lim");
+      return `<a class="dcard ${W.v} ${k===day?"sel":""}" ${!pale?`style="${chip(W.w)}"`:""} href="#/spot/${esc(s.id)}/${k}" ${k===day?'aria-current="date"':""}>
+        <span class="d">${esc(shortDay(k))}</span>
+        <span class="wc-w">${W.w!=null?`<b>${Math.round(W.w)}</b>${W.gmax?`<sup>${Math.round(W.gmax)}</sup>`:""}<small>nds</small>`:"–"}</span>
+        <span class="v">${W.v==="go"?`${flames(W.fl)} ${W.h1}–${W.h2} h`:W.v==="lim"?`🤞 ${W.h1}–${W.h2} h`:W.v==="off"?"pas dispo":"&nbsp;"}</span>
+        ${W.rel?`<span class="r">${W.sport&&(W.v==="go"||W.v==="lim")?esc(sportsTag(W)):"fiab."} ${W.rel} %</span>`:""}</a>`; }).join("")}</div>` : `<p class="muted">Chargement…</p>`}
+    <h2 class="sec-t" id="jour">${esc(dayLong(day))}${V&&V.v!=="na"?` : ${esc(verdictText(V))}`:""}</h2>
+    ${V && (V.v==="go"||V.v==="lim") ? `<p class="day-l">De ${V.h1} h à ${V.h2} h, ${Math.round(V.w)} nœuds ${esc(dirWords(V.dir))}, rafales à ${Math.round(V.gmax)} nœuds. ${esc(agreeText(V))}${V.why?` ${esc(V.why.charAt(0).toUpperCase()+V.why.slice(1))}.`:""}</p>`
+      : V && V.why ? `<p class="day-l">${esc(V.why.charAt(0).toUpperCase()+V.why.slice(1))}.</p>` : ""}
+    ${F && P.length>1 && V && V.v!=="na" && V.v!=="off" ? `<ul class="sport-v" aria-label="Ce jour-là, sport par sport">${dayVerdictsBySport(s,F,day,s.id).map(W=>`<li class="${W.v}"><b>${esc(sportName(W.sport)||"Tous sports")}</b><span>${esc(verdictText({...W, sport:null}))}${W.v==="go"||W.v==="lim" ? `, de ${W.h1} h à ${W.h2} h, ${Math.round(W.w)} nds ${esc(dirWords(W.dir))}, fiabilité ${W.rel} %` : W.why ? `, ${esc(W.why)}` : ""}.</span></li>`).join("")}</ul>` : ""}
+    ${F ? frise(s,F,day,T) : `<p class="muted">Chargement…</p>`}
+    ${scaleHtml()}
+    <h2 class="sec-t">En ce moment</h2>
+    ${liveCards(s)}
+    <div class="arome-w">${aromeBlock(s)}</div>
+    <h2 class="sec-t">Marée</h2>${tideSection(s)}
+    <h2 class="sec-t">Webcams</h2>${camsSection(s)}
+    <details class="about"><summary>Comment est calculée la fiabilité ?</summary><p>98 % quand les modèles AROME, ARPEGE et ECMWF s'écartent de 2 nœuds au plus ; 7 points de moins par nœud d'écart en plus, 20 de moins si leurs directions divergent de plus de 45°. Plafonnée à 85 % avec 2 modèles et à 50 % avec un seul, en fin de semaine.</p></details>`;
+}
+
+// aperçu des seuils : chaque jour, le verdict et ce qui coince
+function thPreview(s, pi=0){
+  const F = state.fc[s.id], T = thFor(s.id, pi);
+  if(!F) return `<span class="muted">Chargement des prévisions…</span>`;
+  return `<div class="plist">${weekDays().map(k=>{ const V = dayVerdict(s,F,k,T);
+    return `<div class="prow ${V.v}"><b>${esc(dayLabel(k))}</b><span>${verdictText(V)}</span>
+      <span class="muted">${[V.v==="go"||V.v==="lim"?`de ${V.h1} h à ${V.h2} h, ${Math.round(V.w)} nds ${esc(dirWords(V.dir))}`:"", V.why?esc(V.why):""].filter(Boolean).join(", ")}</span></div>`; }).join("")}</div>`;
+}
+function viewSeuils(id, pi=0){
+  const s = spotById(id); if(!s) return `<p>Spot introuvable.</p>`;
+  const P = profilesFor(id); pi = Math.max(0, Math.min(pi, P.length-1));
+  const T = P[pi], t = T.tide, used = P.map(x=>x.sport);
+  const free = SPORTS.filter(([v])=>!used.includes(v));
+  const hsel = (idv, v) => `<select id="${idv}">${Array.from({length:25},(_,h)=>`<option value="${h}" ${h===v?"selected":""}>${h} h</option>`).join("")}</select>`;
+  const num = (idv, v) => `<input type="text" inputmode="decimal" class="num" id="${idv}" value="${v==null?"":String(v).replace(".",",")}" autocomplete="off">`;
+  return `<div class="row-h"><div><h1>Mes seuils</h1><div class="muted">${esc(s.name)}</div></div><a class="btn" href="#/spot/${esc(id)}">Retour au spot</a></div>
+  <div class="ptabs" role="tablist" aria-label="Mes sports sur ce spot">
+    ${P.map((x,i)=>`<a role="tab" aria-selected="${i===pi}" class="${i===pi?"on":""}" href="#/seuils/${esc(id)}/${i}">${esc(sportName(x.sport)||(P.length>1?"Tous sports":"Mes seuils"))}</a>`).join("")}
+    ${free.length?`<span class="padd"><label class="sr" for="padd-sel">Sport à ajouter</label><select id="padd-sel">${free.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><button type="button" class="sm" id="padd-btn">Ajouter un sport</button></span>`:""}
+  </div>
+  <p class="muted" style="max-width:640px;margin-top:8px">${P.length>1?"Chaque sport a ses propres seuils sur ce spot. Un jour passe en 🚀 dès qu'un de tes sports y trouve son compte, et on te dit lequel.":"Tu pratiques plusieurs sports ici ? Ajoute-en un : chacun aura ses seuils de vent, de houle et de marée."}</p>
+  <form class="form" id="th-form" data-id="${esc(id)}" data-pi="${pi}" style="margin-top:12px;max-width:640px">
+    <fieldset><legend>Sport</legend>
+      <div class="inl"><label for="p-sport" style="width:130px">Ces seuils pour</label><select id="p-sport"><option value="">Tous mes sports</option>${SPORTS.map(([v,l])=>`<option value="${v}" ${T.sport===v?"selected":""} ${v!==T.sport&&used.includes(v)?"disabled":""}>${l}</option>`).join("")}</select>
+        ${P.length>1?`<button type="button" class="sm danger" id="pdel-btn">Supprimer ce sport</button>`:""}</div>
+    </fieldset>
+    <fieldset><legend>Vent</legend>
+      <div class="inl"><span style="width:130px">Vent moyen</span><label for="wmin">mini</label>${num("wmin",T.wmin)}<label for="wmax">maxi</label>${num("wmax",T.wmax)}<span>nds</span></div>
+      <div class="inl"><span style="width:130px">Rafales</span><label for="gmin">mini</label>${num("gmin",T.gmin)}<label for="gmax">maxi</label>${num("gmax",T.gmax)}<span>nds</span><span class="muted">facultatif</span></div>
+      <div style="margin-top:12px;font-weight:600">Directions qui marchent</div>
+      <div class="dirs">${DIRS8.map(d=>`<label class="${T.dirs.includes(d)?"on":""}"><input type="checkbox" name="dir" value="${d}" ${T.dirs.includes(d)?"checked":""}>${d}</label>`).join("")}</div>
+      <p class="muted">Décoche les directions offshore ou dangereuses sur ce spot : pas de session avec ces vents.</p>
+    </fieldset>
+    <fieldset><legend>Houle</legend>
+      <div class="inl"><span style="width:130px">Hauteur</span><label for="swmin">mini</label>${num("swmin",T.swellMin)}<label for="swmax">maxi</label>${num("swmax",T.swellMax)}<span>m</span></div>
+      <div class="inl"><span style="width:130px">Période</span><label for="permin">mini</label>${num("permin",T.perMin)}<label for="permax">maxi</label>${num("permax",T.perMax)}<span>s</span></div>
+      <p class="muted">Facultatif. Laisse vide ce qui ne compte pas pour toi. La période, c'est le temps entre deux vagues : plus elle est longue, plus la houle est rangée.</p>
+    </fieldset>
+    <fieldset><legend>Marée</legend>
+      <label class="check"><input type="checkbox" id="t-on" ${t.on?"checked":""}><span><b>Utiliser la marée pour ce spot</b><br><span class="muted">Facultatif. Port de référence : le plus proche du spot.</span></span></label>
+      <div class="tides">${t.list.map((q,j)=>`<div class="tcond" data-j="${j}">
+        <div class="row-h"><b>${t.list.length>1?`Condition ${j+1}`:"Condition"}</b>${t.list.length>1?`<button type="button" class="sm" data-tdel="${j}">Retirer</button>`:""}</div>
+        <div class="inl"><span style="width:130px">Hauteur d'eau</span><label for="hmin${j}">au moins</label>${num("hmin"+j,q.hmin)}<label for="hmax${j}">au plus</label>${num("hmax"+j,q.hmax)}<span>m</span></div>
+        <div class="inl"><span style="width:130px">Coefficient</span><label for="cmin${j}">entre</label>${num("cmin"+j,q.cmin)}<label for="cmax${j}">et</label>${num("cmax"+j,q.cmax)}</div>
+        <div class="inl"><label for="moment${j}" style="width:130px">Moment</label><select id="moment${j}">
+          ${[["any","Peu importe"],["montante","Montante"],["pm","Autour de la pleine mer"],["descendante","Descendante"]].map(([v,l])=>`<option value="${v}" ${q.moment===v?"selected":""}>${l}</option>`).join("")}</select></div>
+      </div>`).join("")}</div>
+      ${t.list.length<MAX_TIDES?`<button type="button" class="sm" data-tadd="1" style="margin-top:10px">Ajouter une condition de marée</button>`:""}
+      <p class="muted" style="margin-top:8px">${t.list.length>1?"Il suffit qu'une des conditions passe. ":""}Exemple : « montante, au moins 2 m » ou « autour de la pleine mer, coef de 40 à 70 ».</p>
+      <label class="check"><input type="checkbox" id="t-block" ${t.block?"checked":""}><span><b>Pas de session hors de ces conditions de marée</b><br><span class="muted">Coché : sous ta hauteur mini, c'est 🏠❌ même avec du vent. Décoché : la marée enlève seulement une 🔥.</span></span></label>
+    </fieldset>
+    <fieldset><legend>Mes créneaux de nav</legend>
+      <p class="muted" style="margin-top:0">Coche les jours où tu peux rider et donne tes plages horaires (2 au maximum par jour, par exemple 7 h-9 h avant le boulot et 18 h-21 h après).</p>
+      <div class="slots">${[1,2,3,4,5,6,0].map(i=>{ const D = T.slots.days[i], r1 = D.r[0]||[9,20], r2 = D.r[1];
+        return `<div class="slot ${D.on?"":"off"}" data-d="${i}">
+          <label class="sday"><input type="checkbox" id="d${i}-on" ${D.on?"checked":""}>${["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][i]}</label>
+          <span class="sr"><label for="d${i}-a1">de</label>${hsel("d"+i+"-a1",r1[0])}<label for="d${i}-b1">à</label>${hsel("d"+i+"-b1",r1[1])}</span>
+          <span class="sr">${r2?`<label for="d${i}-a2">et de</label>${hsel("d"+i+"-a2",r2[0])}<label for="d${i}-b2">à</label>${hsel("d"+i+"-b2",r2[1])}<button type="button" data-r2del="${i}" aria-label="Retirer la 2e plage">×</button>`:`<button type="button" data-r2add="${i}">+ plage</button>`}</span>
+        </div>`; }).join("")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" data-preset="all">Tous les jours 9 h-20 h</button><button type="button" data-preset="work">Semaine 18 h-21 h, week-end 9 h-20 h</button><button type="button" data-preset="we">Week-end seulement</button></div>
+    </fieldset>
+    <p id="th-err" class="err" role="alert"></p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="primary" type="submit">Terminé, voir le spot</button><button type="button" id="th-reset">Valeurs par défaut</button><span id="th-saved" class="muted" aria-live="polite">Enregistré automatiquement à chaque changement${nl&&nl.token?", et pris en compte dans ta prochaine newsletter":""}.</span></div>
+  </form>
+  <div class="card th-prev" style="max-width:640px;margin-top:16px"><div class="muted" style="font-size:12px;margin-bottom:6px">Aperçu avec ces seuils, mis à jour en direct</div><div id="th-preview">${thPreview(s, pi)}</div></div>`;
+}
+
+function viewSpots(first){
+  const sel = new Set(my||[]);
+  const mapBlock = `<div class="card mapcard">
+    <div class="row-h"><h2 style="font-size:18px">${first?"Pose une épingle sur tes spots":"Ajoute un spot sur la carte"}</h2>
+      <button type="button" id="geo">Autour de moi</button></div>
+    <form id="geo-search" class="inl" role="search"><input type="text" id="q" placeholder="Une plage, une ville… ex. Rivedoux, Quiberon" style="flex:1;min-width:200px" autocomplete="off"><button type="submit">Chercher</button></form>
+    <div id="q-res" class="qres"></div>
+    <div id="map" class="map" aria-label="Carte : touche l'endroit où tu mets à l'eau"><span class="muted">Chargement de la carte…</span></div>
+    <p class="muted" style="margin:8px 0 0">Touche la carte à l'endroit exact où tu mets à l'eau. Les points ronds sont les spots déjà connus : touche-les pour les choisir.</p>
+    <div id="draft"></div>
+  </div>`;
+  return `${first?steps(1):""}<div class="row-h"><div><h1>${first?"Choisis tes 3 spots":"Mes spots et réglages"}</h1>
+    <p class="muted" style="margin:4px 0 0">Ceux où tu rides vraiment, ${MAX_SPOTS} au maximum. On rattache tout seul les balises, la marée et les prévisions autour de chaque spot.</p></div></div>
+  <div style="margin-top:16px;max-width:860px">${mapBlock}</div>
+  <h2 class="sec-t">${first?"Tes spots":"Mes spots"}</h2>
+  <div style="display:flex;flex-direction:column;gap:8px;max-width:860px" id="pick-list">
+    ${spots.map(s=>`<label class="pick"><input type="checkbox" value="${esc(s.id)}" ${sel.has(s.id)?"checked":""}>
+      <span style="flex:1"><b>${esc(s.name)}</b><br><span class="muted">${camsFor(s.id).length ? `${camsFor(s.id).length} webcam${camsFor(s.id).length>1?"s":""}` : "pas de webcam"}</span></span>
+      <button type="button" data-sdel="${esc(s.id)}" aria-label="Supprimer ${esc(s.name)} du catalogue" style="min-height:32px;padding:2px 10px">Supprimer</button></label>`).join("")}
+  </div>
+  <p class="muted" id="pick-count" aria-live="polite">${sel.size}/${MAX_SPOTS} sélectionné(s)</p>
+  <button class="primary" id="pick-save">${first?"Continuer":"Enregistrer mes spots"}</button>
+  <details class="card" style="max-width:860px;margin-top:20px"><summary style="cursor:pointer;font-weight:600">Saisir les coordonnées à la main</summary>
+    <p class="muted">Pour les experts : latitude et longitude. Les stations Météo-France autour sont trouvées toutes seules.</p>
+    <div class="inl"><label>Nom <input type="text" id="n-name" style="width:220px"></label>
+    <label>Latitude <input type="number" step="0.0001" id="n-lat" placeholder="46.15" style="width:110px"></label>
+    <label>Longitude <input type="number" step="0.0001" id="n-lon" placeholder="-1.20" style="width:110px"></label></div>
+    <p id="add-err" class="err" role="alert"></p><button id="btn-add">Ajouter au catalogue</button></details>
+  ${first?"":`<div style="max-width:860px">${a2hsHtml()}</div>`}
+`;
+}
+
+/* ================= Carte d'ajout de spots (Leaflet + OpenStreetMap) ================= */
+let LMAP = null, draftPin = null, draft = null, spotMarkers = {};
+function loadLeaflet(){
+  if(window.L) return Promise.resolve();
+  if(loadLeaflet.p) return loadLeaflet.p;
+  loadLeaflet.p = new Promise((res, rej)=>{
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l);
+    const sc = document.createElement("script"); sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; sc.onload = res; sc.onerror = ()=>{ loadLeaflet.p = null; rej(new Error("leaflet")); };
+    document.head.appendChild(sc);
+  });
+  return loadLeaflet.p;
+}
+const pinIcon = cls => L.divIcon({className:"pin "+cls, html:"<span></span>", iconSize:[24,24], iconAnchor:[12,12]});
+const selectedIds = () => [...document.querySelectorAll("#pick-list input:checked")].map(i=>i.value);
+function paintMarkers(){ const sel = selectedIds(); for(const id in spotMarkers) spotMarkers[id].setIcon(pinIcon(sel.includes(id)?"on":"")); }
+async function initMap(){
+  const el = $("#map"); if(!el) return;
+  try{ await loadLeaflet(); }catch(e){ el.innerHTML = `<p class="err" style="padding:12px">Carte indisponible. Utilise « Saisir les coordonnées à la main » plus bas.</p>`; return; }
+  if(!document.body.contains(el)) return;
+  el.innerHTML = "";
+  const S = spots.length ? spots : [{lat:46.6, lon:-1.8}];
+  LMAP = L.map(el, {scrollWheelZoom:false});
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(LMAP);
+  if(spots.length>1) LMAP.fitBounds(spots.map(x=>[x.lat,x.lon]), {padding:[30,30], maxZoom:12}); else LMAP.setView([S[0].lat,S[0].lon], spots.length?12:6);
+  spotMarkers = {};
+  spots.forEach(x=>{
+    spotMarkers[x.id] = L.marker([x.lat,x.lon], {icon:pinIcon("")}).addTo(LMAP).bindTooltip(x.name)
+      .on("click", ()=>{ const cb = document.querySelector(`#pick-list input[value="${CSS.escape(x.id)}"]`); if(!cb) return;
+        cb.checked = !cb.checked; cb.dispatchEvent(new Event("change",{bubbles:true})); });
+  });
+  paintMarkers();
+  LMAP.on("click", e=>dropPin(e.latlng.lat, e.latlng.lng));
+  if(draft) dropPin(draft.lat, draft.lon, true);
+}
+function placeName(a){ const A = a.address || {};
+  return a.name || A.beach || A.leisure || A.natural || A.hamlet || A.suburb || A.village || A.town || A.city || "Mon spot"; }
+async function dropPin(lat, lon, keep){
+  if(!keep) draft = {lat:+lat.toFixed(4), lon:+lon.toFixed(4), name:"", auto:true};
+  if(draftPin) draftPin.remove();
+  draftPin = L.marker([draft.lat, draft.lon], {icon:pinIcon("new"), draggable:true}).addTo(LMAP);
+  draftPin.on("dragend", ()=>{ const p = draftPin.getLatLng(); draft.lat = +p.lat.toFixed(4); draft.lon = +p.lng.toFixed(4); draft.auto && (draft.name=""); drawDraft(); nameDraft(); });
+  drawDraft();
+  if(!keep) nameDraft();
+  const d0 = draft; fetchLive(d0).catch(()=>{}).then(()=>{ d0.liveDone = true; if(draft===d0) drawDraft(); });
+}
+async function nameDraft(){
+  const d = draft;
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=fr&lat=${d.lat}&lon=${d.lon}`);
+    if(!r.ok) return;
+    const j = await r.json();
+    if(draft===d && !d.name){ d.name = placeName(j); const inp = $("#d-name"); if(inp && !inp.dataset.touched) inp.value = d.name; }
+  }catch(e){}
+}
+function drawDraft(){
+  const box = $("#draft"); if(!box || !draft) return;
+  const near = draft.liveDone ? beaconsFor({lat:draft.lat, lon:draft.lon}) : null;
+  const full = selectedIds().length >= MAX_SPOTS;
+  const prev = $("#d-name")?.value;
+  box.innerHTML = `<div class="draft"><div class="row-h"><b>Nouveau spot</b><span class="muted">${draft.lat}, ${draft.lon}</span></div>
+    <label class="inl" style="margin-top:8px">Nom <input type="text" id="d-name" value="${esc(prev ?? draft.name)}" placeholder="On cherche le nom…" style="flex:1;min-width:180px"></label>
+    <ul class="found">
+      <li>✅ Prévisions AROME, ARPEGE et ECMWF à ce point exact</li>
+      <li>✅ Houle et température de l'eau au plus près</li>
+      <li>${near==null?"⏳ On cherche les stations Météo-France…":near.length?`✅ Vent en direct Météo-France : ${near.map(b=>`${esc(b.name)} (${b.d.toFixed(1)} km)`).join(", ")}`:state.liveErr?`⚠️ Vent en direct indisponible : ${esc(state.liveErr)}`:"⚠️ Pas de station Météo-France à moins de 10 km : on s'appuiera sur les prévisions"}</li>
+      <li>✅ Marée du port de référence le plus proche</li>
+    </ul>
+    <p id="d-err" class="err" role="alert"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="d-add">${full?"Ajouter à la liste":"Ajouter à mes spots"}</button><button id="d-cancel">Annuler</button></div>
+    ${full?`<p class="muted">Tu as déjà ${MAX_SPOTS} spots : il sera ajouté à la liste, décoche-en un pour le choisir.</p>`:""}</div>`;
+}
+async function geoSearch(q){
+  const out = $("#q-res"); out.innerHTML = `<span class="muted">Recherche…</span>`;
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&countrycodes=fr&q=${encodeURIComponent(q)}`);
+    const L2 = r.ok ? await r.json() : [];
+    out.innerHTML = L2.length ? L2.map(x=>`<button type="button" class="qr" data-lat="${+x.lat}" data-lon="${+x.lon}">${esc(x.display_name.split(",").slice(0,3).join(","))}</button>`).join("")
+      : `<span class="muted">Rien trouvé. Essaie le nom de la commune.</span>`;
+  }catch(e){ out.innerHTML = `<span class="err">Recherche indisponible. Déplace la carte à la main.</span>`; }
+}
+
+/* ================= Newsletter « la newsletter de ton spot » : inscription, confirmation, gestion ================= */
+const NL_KEY = "spotiwind_nl_v1";          // {token?, pending?, prenom, email, nl_sunday, nl_j2, confirmed}
+let nl = lsGet(NL_KEY, null);
+const saveNl = () => lsSet(NL_KEY, nl);
+const SPORTS = [["wing","Wing"],["kite","Kite"],["parawing","Parawing"],["windsurf","Windsurf"],["foil","Foil"],["surf","Surf"],["sup","SUP"]];
+const sportName = id => (SPORTS.find(x=>x[0]===id) || [null, ""])[1];
+const sportIn = id => { const n = sportName(id); return n ? ` en ${n===n.toUpperCase() ? n : n.toLowerCase()}` : ""; };
+// Adresse de contact RGPD affichée dans « Conditions et confidentialité » : l'adresse Gmail de Spotiwind.
+// Laisse vide tant qu'elle n'est pas renseignée : la page renvoie alors vers la page newsletter.
+const CONTACT_EMAIL = "";
+let onbSports = [];
+// prénom du rider : celui de la newsletter, sinon celui tapé dans le formulaire (même sans inscription)
+const PRENOM_KEY = "spotiwind_prenom";
+const prenom = () => ((nl && nl.prenom) || lsGet(PRENOM_KEY, "") || "").trim();
+const hello = () => prenom() ? `Salut ${prenom()}` : "Salut";
+/* ================= Partager l'app et mesure d'audience anonyme ================= */
+// Un identifiant tiré au hasard par appareil, sans lien avec l'email du rider : on compte des appareils uniques,
+// des partages et les arrivées par un lien partagé. Rien d'autre (ni IP, ni page vue, ni publicité).
+const STATS_URL = SUPABASE_URL.startsWith("https://") ? SUPABASE_URL.replace(/\/$/,"") + "/functions/v1/stats" : null;
+const DEV_KEY = "spotiwind_dev", NOSTATS_KEY = "spotiwind_nostats", ADMIN_KEY_LS = "spotiwind_admin";
+const siteBase = () => location.origin + location.pathname;
+function devId(){
+  let d = lsGet(DEV_KEY, "");
+  if(!/^[a-f0-9]{16,32}$/.test(d)){ const a = new Uint8Array(12); (crypto.getRandomValues ? crypto.getRandomValues(a) : a.forEach((_,i)=>a[i]=Math.random()*256|0)); d = [...a].map(x=>x.toString(16).padStart(2,"0")).join(""); lsSet(DEV_KEY, d); }
+  return d;
+}
+function track(kind, via){
+  if(!STATS_URL || lsGet(NOSTATS_KEY, false)) return;
+  try{ fetch(STATS_URL, {method:"POST", keepalive:true, headers:{"content-type":"application/json"}, body:JSON.stringify({action:"hit", device:devId(), kind, via:via||null})}).catch(()=>{}); }catch(e){}
+}
+// au lancement : une visite par jour et par appareil, et l'arrivée par un lien partagé (?via=app, spot, newsletter…)
+function trackLaunch(){
+  const q = new URLSearchParams(location.search), via = q.get("via");
+  if(via){
+    if(!lsGet("spotiwind_arrived", false)){ track("arrive", via); lsSet("spotiwind_arrived", true); }
+    q.delete("via"); const rest = q.toString();
+    try{ history.replaceState(null, "", location.pathname + (rest?"?"+rest:"") + location.hash); }catch(e){}
+  }
+  const today = dayKey(new Date());
+  if(lsGet("spotiwind_open_day", "")!==today){ track("open"); lsSet("spotiwind_open_day", today); }
+}
+const APP_TEXT = "Spotiwind : les prévisions et le vent en direct de tes spots sur une seule page, des alertes pour ne rater aucune session, et le plan à partager entre potes. Gratuit.";
+async function shareApp(btn){
+  const url = siteBase() + "?via=app";
+  if(navigator.share){
+    try{ await navigator.share({title:"Spotiwind", text:APP_TEXT, url}); track("share_app", "natif"); }catch(e){}
+    return;
+  }
+  let copied = false;
+  try{ await navigator.clipboard.writeText(APP_TEXT + " " + url); copied = true; }catch(e){}
+  track("share_app", copied ? "copie" : "whatsapp");
+  if(copied){ const t = btn.innerHTML; btn.textContent = "Lien copié, colle-le à tes potes"; setTimeout(()=>{ btn.innerHTML = t; }, 2500); }
+  else window.open("https://wa.me/?text=" + encodeURIComponent(APP_TEXT + " " + url), "_blank", "noopener");
+}
+const shareAppIcon = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>`;
+const shareAppBtn = (cls="") => `<button type="button" class="${cls}" data-shareapp="1">${shareAppIcon} Partager Spotiwind</button>`;
+
+/* ---------- Raccourci sur l'écran d'accueil du téléphone ---------- */
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; document.querySelectorAll(".a2hs").forEach(el=>{ el.outerHTML = a2hsHtml(); }); });
+window.addEventListener("appinstalled", ()=>{ installEvt = null; lsSet("spotiwind_installed", true); document.querySelectorAll(".a2hs").forEach(el=>el.remove()); });
+if("serviceWorker" in navigator && location.protocol==="https:") window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone===true;
+function devKind(){
+  const ua = navigator.userAgent || "";
+  if(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1)) return /CriOS|FxiOS|EdgiOS/.test(ua) ? "ios-other" : "ios";
+  if(/Android/.test(ua)) return /SamsungBrowser/.test(ua) ? "samsung" : /Firefox/.test(ua) ? "android-ff" : "android";
+  return "desktop";
+}
+const iosShare = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+// bloc « mets Spotiwind sur ton téléphone » : bouton d'installation quand le navigateur le permet, sinon la marche à suivre
+function a2hsHtml(){
+  if(isStandalone() || lsGet("spotiwind_installed", false)) return "";
+  const k = devKind();
+  const steps = {
+    ios: [`Touche ${iosShare} <b>Partager</b>, en bas de Safari.`, `Fais défiler et choisis <b>Sur l'écran d'accueil</b>.`, `Touche <b>Ajouter</b>, en haut à droite.`],
+    "ios-other": [`Touche ${iosShare} <b>Partager</b>, à côté de l'adresse.`, `Choisis <b>Sur l'écran d'accueil</b>.`, `Touche <b>Ajouter</b>. Si tu ne le vois pas, ouvre Spotiwind dans Safari.`],
+    android: [`Touche le menu <b>⋮</b>, en haut à droite de Chrome.`, `Choisis <b>Ajouter à l'écran d'accueil</b> ou <b>Installer l'application</b>.`, `Confirme avec <b>Installer</b>.`],
+    samsung: [`Touche le menu <b>≡</b>, en bas à droite.`, `Choisis <b>Ajouter la page à</b>, puis <b>Écran d'accueil</b>.`, `Confirme avec <b>Ajouter</b>.`],
+    "android-ff": [`Touche le menu <b>⋮</b>.`, `Choisis <b>Installer</b> ou <b>Ajouter à l'écran d'accueil</b>.`, `Confirme.`],
+  }[k];
+  const body = installEvt
+    ? `<p>Une icône sur ton écran d'accueil : Spotiwind s'ouvre en plein écran, comme une app, sans passer par le navigateur.</p><button type="button" class="primary" data-install="1">Ajouter à l'écran d'accueil</button>`
+    : steps ? `<p>Une icône sur ton écran d'accueil : Spotiwind s'ouvre en plein écran, comme une app. En 3 gestes :</p><ol class="a2hs-steps">${steps.map(x=>`<li>${x}</li>`).join("")}</ol>`
+    : `<p>Spotiwind se consulte surtout sur la plage. Ouvre <b>${esc(siteBase().replace(/^https?:\/\//,""))}</b> sur ton téléphone, puis ajoute-le à l'écran d'accueil : il s'ouvrira comme une app.</p>`;
+  return `<section class="a2hs"><div class="a2hs-ic" aria-hidden="true"><svg viewBox="0 0 40 52" width="26" height="34"><path d="M18.6 20 L17.2 50 H22.8 L21.4 20 Z" fill="#fff"/><path d="M13 50 H27" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="#fff" transform="rotate(20 20 19)"/><path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="#fff" transform="rotate(140 20 19)"/><path d="M20 19 C17.6 13 18 5 20 1.5 C22 5 22.4 13 20 19 Z" fill="#FF4F93" transform="rotate(260 20 19)"/><circle cx="20" cy="19" r="2.6" fill="#14213D" stroke="#fff" stroke-width="1.5"/></svg></div><div><h2>Mets Spotiwind sur ton téléphone</h2>${body}</div></section>`;
+}
+document.addEventListener("click", async e=>{
+  if(!e.target.closest("button[data-install]") || !installEvt) return;
+  installEvt.prompt(); const c = await installEvt.userChoice.catch(()=>null); installEvt = null;
+  if(c && c.outcome==="accepted"){ lsSet("spotiwind_installed", true); document.querySelectorAll(".a2hs").forEach(el=>el.remove()); }
+  else document.querySelectorAll(".a2hs").forEach(el=>{ el.outerHTML = a2hsHtml(); });
+});
+
+// tableau de bord, réservé à toi : #/stats, avec ton ADMIN_KEY (gardée seulement dans ce navigateur)
+function viewStats(){
+  const k = lsGet(ADMIN_KEY_LS, "");
+  return `<div class="prose" style="max-width:900px"><h1>Audience</h1>
+    <p class="muted">Appareils uniques, partages et arrivées par un lien partagé. Anonyme : un appareil n'est relié à aucun email.</p></div>
+    <form id="st-form" class="form" style="max-width:640px;margin-top:16px"><fieldset><legend>Accès</legend>
+      <div class="inl"><label for="st-key">Ta clé ADMIN_KEY</label><input type="password" id="st-key" value="${esc(k)}" autocomplete="off" style="flex:1;min-width:200px"><button class="primary" type="submit">Afficher</button></div>
+      <label class="check"><input type="checkbox" id="st-me" ${lsGet(NOSTATS_KEY,false)?"checked":""}><span>Ne pas compter cet appareil dans les statistiques</span></label>
+    </fieldset></form>
+    <div id="st-box" style="margin-top:20px">${k?`<p class="muted">Chargement…</p>`:""}</div>
+    <div class="form" style="max-width:640px;margin-top:32px"><fieldset><legend>Emails de confirmation en attente</legend>
+      <p class="muted">Les inscriptions faites avant que Brevo soit branché attendent leur email de confirmation. Ce bouton les envoie toutes, une seule fois chacune.</p>
+      <div class="inl"><button type="button" id="st-pending">Envoyer les confirmations en attente</button><span id="st-pending-r" class="muted" aria-live="polite"></span></div>
+    </fieldset>
+    <fieldset><legend>Tester la newsletter</legend>
+      <p class="muted">Calcule l'email avec les vrais spots et seuils d'un rider inscrit, puis te l'envoie tout de suite. Rien n'est marqué comme envoyé : l'envoi du dimanche n'est pas modifié.</p>
+      <div class="inl"><label for="nlt-email">Email du rider</label><input type="email" id="nlt-email" value="${esc((nl&&nl.email)||"")}" style="flex:1;min-width:220px"></div>
+      <div class="inl"><label for="nlt-kind">Email</label><select id="nlt-kind"><option value="sunday">Récap du dimanche</option><option value="j2">Alerte J-2</option></select>
+        <button type="button" data-nlt="preview">Voir l'objet</button><button type="button" class="primary" data-nlt="test">M'envoyer le test</button></div>
+      <p id="nlt-r" class="muted" aria-live="polite" style="margin-top:8px"></p>
+    </fieldset></div>`;
+}
+async function loadStats(){
+  const box = $("#st-box"), k = lsGet(ADMIN_KEY_LS, ""); if(!box || !k) return;
+  try{
+    const r = await fetch(STATS_URL, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"summary", admin:k, days:30})});
+    const j = await r.json().catch(()=>null);
+    if(!r.ok || !j || j.error) throw new Error(r.status===404 ? "fonction Supabase « stats » introuvable" : r.status===401 ? "fonction « stats » protégée : désactive « Enforce JWT verification »" : (j&&j.error) || `erreur ${r.status}`);
+    const S = j.stats, n = x => (x ?? 0).toLocaleString("fr-FR");
+    const via = Object.entries(S.arrive_by_via||{}).map(([v,c])=>`${esc(v)} : ${n(c)}`).join(", ") || "aucune";
+    box.innerHTML = `<dl class="facts" style="max-width:none">
+        <div><dt>Aujourd'hui</dt><dd>${n(S.users_today)} utilisateurs</dd></div>
+        <div><dt>7 derniers jours</dt><dd>${n(S.users_7d)} utilisateurs</dd></div>
+        <div><dt>30 derniers jours</dt><dd>${n(S.users_30d)} utilisateurs</dd></div>
+        <div><dt>Depuis le début</dt><dd>${n(S.users_all)} appareils</dd></div>
+        <div><dt>Nouveaux, 7 jours</dt><dd>${n(S.new_7d)}</dd></div>
+        <div><dt>Partages de l'app, 30 jours</dt><dd>${n(S.share_app_30d)}</dd></div>
+        <div><dt>Partages de spot, 30 jours</dt><dd>${n(S.share_spot_30d)}</dd></div>
+        <div><dt>Arrivées par un partage, 30 jours</dt><dd>${n(S.arrive_30d)}</dd></div>
+        <div><dt>Inscriptions newsletter, 30 jours</dt><dd>${n(S.subscribe_30d)}</dd></div></dl>
+      <p class="muted" style="margin-top:12px">Arrivées par type de lien : ${via}. « app » = bouton Partager Spotiwind, « spot » = prévisions envoyées sur WhatsApp.</p>
+      <h2 class="sec-t" style="font-size:20px">Jour par jour</h2>
+      <div class="frise" style="max-width:640px"><table style="width:100%;font-size:14px"><thead><tr><th class="lab">Jour</th><th>Utilisateurs</th><th>Nouveaux</th><th>Partages</th><th>Arrivées</th></tr></thead>
+      <tbody>${(S.daily||[]).map(d=>`<tr><th class="lab">${esc(dayLabel(d.day))}</th><td>${n(d.users)}</td><td>${n(d.new_users)}</td><td>${n(d.shares)}</td><td>${n(d.arrivals)}</td></tr>`).join("")}</tbody></table></div>`;
+  }catch(e){ box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+document.addEventListener("submit", e=>{ if(e.target.id!=="st-form") return; e.preventDefault(); lsSet(ADMIN_KEY_LS, $("#st-key").value.trim()); $("#st-box").innerHTML = `<p class="muted">Chargement…</p>`; loadStats(); });
+document.addEventListener("click", async e=>{
+  if(e.target.id!=="st-pending") return;
+  const out = $("#st-pending-r"), k = ($("#st-key")||{}).value || lsGet(ADMIN_KEY_LS, "");
+  if(!k){ out.textContent = "Tape d'abord ta clé ADMIN_KEY."; return; }
+  e.target.disabled = true; out.textContent = "Envoi en cours…";
+  try{
+    const r = await fetch(inscUrl(), {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"send_pending", admin:k, site:siteBase()})});
+    const j = await r.json().catch(()=>null);
+    if(!r.ok || !j || j.error) throw new Error(r.status===403 ? "clé ADMIN_KEY refusée" : r.status===503 ? "Brevo pas encore configuré : il manque BREVO_API_KEY ou SENDER_EMAIL dans les secrets Supabase" : (j&&j.error) || `erreur ${r.status}`);
+    out.textContent = j.total ? `${j.sent} email${j.sent>1?"s":""} envoyé${j.sent>1?"s":""} sur ${j.total} en attente.` : "Aucune confirmation en attente.";
+  }catch(err){ out.textContent = err.message; out.className = "err"; }
+  e.target.disabled = false;
+});
+document.addEventListener("click", async e=>{
+  const b = e.target.closest("button[data-nlt]"); if(!b) return;
+  const out = $("#nlt-r"), k = ($("#st-key")||{}).value || lsGet(ADMIN_KEY_LS, ""), email = $("#nlt-email").value.trim(), kind = $("#nlt-kind").value;
+  out.className = "muted";
+  if(!k || !email){ out.textContent = "Il faut ta clé ADMIN_KEY et l'email d'un rider inscrit."; return; }
+  b.disabled = true; out.textContent = b.dataset.nlt==="test" ? "Calcul et envoi en cours…" : "Calcul en cours…";
+  try{
+    const r = await fetch(SUPABASE_URL.replace(/\/$/,"") + "/functions/v1/newsletter", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:b.dataset.nlt, admin:k, email, kind})});
+    const j = await r.json().catch(()=>null);
+    if(!r.ok || !j || j.error) throw new Error(r.status===404 && !j ? "fonction Supabase « newsletter » introuvable" : r.status===401 ? "fonction « newsletter » protégée : désactive « Enforce JWT verification »" : (j&&j.error) || `erreur ${r.status}`);
+    out.textContent = j.reason ? `Pas d'email : ${j.reason}.` : j.sent ? `Envoyé : « ${j.subject} ». Regarde ta boîte (et les spams).` : `Objet : « ${j.params.subject} ». ${j.params.sessions ? j.params.sessions.length+" session(s) dans le récap." : ""}`;
+  }catch(err){ out.textContent = err.message; out.className = "err"; }
+  b.disabled = false;
+});
+document.addEventListener("change", e=>{ if(e.target.id==="st-me") lsSet(NOSTATS_KEY, e.target.checked); });
+
+function inscUrl(){ return typeof SUPABASE_URL==="string" && SUPABASE_URL.startsWith("https://") ? SUPABASE_URL.replace(/\/$/,"") + "/functions/v1/inscription" : null; }
+async function insc(body){
+  const u = inscUrl(); if(!u) throw new Error("inscription pas encore configurée");
+  let r; try{ r = await fetch(u, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)}); }catch(e){ throw new Error("serveur injoignable, réessaie dans un instant"); }
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok || !j || j.error){
+    throw new Error(r.status===401 ? "fonction « inscription » protégée : désactive « Enforce JWT verification » dans Supabase"
+      : r.status===404 && !(j&&j.error) ? "fonction Supabase « inscription » introuvable" : (j && (j.error||j.msg||j.message)) || `erreur ${r.status}`);
+  }
+  return j;
+}
+function prefsPayload(){
+  const S = mySpots();
+  return { spots: S.map(s=>({id:s.id, name:s.name, lat:s.lat, lon:s.lon})), seuils: Object.fromEntries(S.map(s=>[s.id, {profiles: profilesFor(s.id)}])) };
+}
+let syncTimer = null;
+// les réglages faits dans l'app suivent dans la newsletter
+function syncPrefs(){
+  if(!nl || !nl.token) return;
+  clearTimeout(syncTimer);
+  lsSet(SYNC_KEY, true);
+  syncTimer = setTimeout(pushPrefs, 1500);
+}
+// si l'envoi échoue (hors ligne, serveur en pause), on réessaie au prochain lancement :
+// la newsletter de dimanche part toujours avec les derniers réglages du rider
+const SYNC_KEY = "spotiwind_sync_pending";
+async function pushPrefs(){
+  if(!nl || !nl.token) return;
+  try{ await insc({action:"update", token:nl.token, ...prefsPayload()}); lsSet(SYNC_KEY, false);
+    const el = $("#th-saved"); if(el) el.textContent = "Enregistré, et pris en compte dans ta prochaine newsletter.";
+  }catch(e){ const el = $("#th-saved"); if(el) el.textContent = "Enregistré sur ce téléphone. La newsletter sera mise à jour à la prochaine connexion."; }
+}
+// à la confirmation ou depuis un lien reçu par email : on récupère les réglages sur ce nouvel appareil si besoin
+function adoptRider(token, R){
+  nl = {token, prenom:R.prenom, email:R.email, nl_sunday:R.nl_sunday, nl_j2:R.nl_j2, confirmed:R.confirmed};
+  saveNl();
+  if(!(my && my.length) && Array.isArray(R.spots) && R.spots.length){
+    R.spots.forEach(x=>{ if(!spotById(x.id)) spots.push({id:x.id, name:x.name, lat:x.lat, lon:x.lon}); });
+    saveSpots();
+    my = R.spots.map(x=>x.id).filter(id=>spotById(id)).slice(0,MAX_SPOTS); lsSet(MY_KEY, my);
+    if(R.seuils) for(const id of my) if(R.seuils[id]){ seuils[id] = R.seuils[id]; } lsSet(TH_KEY, seuils);
+    lsSet(ONB_KEY, true);
+    refresh(false);
+  }
+}
+const steps = (n) => `<div class="steps" aria-label="Étape ${n} sur 3">${["Tes spots","Tes seuils","Ta newsletter"].map((l,i)=>`<span class="${i+1<n?"done":i+1===n?"on":""}"><b>${i+1}</b> ${l}</span>`).join("")}</div>`;
+
+function viewWelcome(){
+  return `<section class="welcome">
+    <div class="wl-hero"><p class="hello">Bienvenue sur Spotiwind.</p>
+      <h1>Tous tes spots sur une page. Aucune session ratée.</h1>
+      <p class="wl-lead">Les prévisions et les relevés en direct de tes spots favoris, réunis au même endroit. Des alertes quand ça passe <b>tes</b> seuils, et le plan à envoyer à tes potes en un geste.</p>
+      <ul class="wl-list">
+        <li><span>1</span><div><b>Tes spots favoris, sur une page</b><br>Tu poses une épingle sur la carte. On rassemble les prévisions de trois modèles météo, le vent en direct des stations Météo-France, la marée et les webcams.</div></li>
+        <li><span>2</span><div><b>Tes alertes, selon tes seuils</b><br>Vent, rafales, directions, houle, marée et tes créneaux : chaque jour devient 🚀 Y a session, 🤞 Limite ou 🏠❌ Reste à la maison. Par email, le récap du dimanche soir et une alerte 2 jours avant quand ça se confirme.</div></li>
+        <li><span>3</span><div><b>Tes potes dans le coup</b><br>Un bouton pour envoyer la session sur WhatsApp : qui vient, où et à quelle heure.</div></li>
+      </ul>
+      <a class="btn primary big" href="#/spots">Choisir mes spots</a>
+      <p class="muted" style="margin-top:10px">Gratuit, sans compte ni mot de passe. 1 minute.</p></div>
+    <div class="wl-mock" aria-hidden="true">${nlMock()}</div>
+  </section>`;
+}
+// aperçu de la newsletter : vraies données si on les a, sinon un exemple
+function nlMock(){
+  const s = mySpots()[0], F = s && state.fc[s.id];
+  let rows;
+  if(F) rows = weekDays().slice(0,5).map(k=>({k, V:dayVerdictAll(s,F,k,s.id)}));
+  const ex = [["lun.","🏠❌ Reste à la maison","8 nds"],["mar.","🚀 Y a session 🔥🔥🔥","De 18 h à 21 h, 19 nds d'ouest"],["mer.","🤞 Limite","De 12 h à 14 h, 13 nds"],["jeu.","🚀 Y a session 🔥🔥","De 17 h à 20 h, 16 nds de nord-ouest"],["ven.","🏠❌ Reste à la maison","6 nds"]];
+  const list = rows ? rows.map(({k,V})=>[dayLabel(k), verdictText(V), V.v==="go"||V.v==="lim"?`De ${V.h1} h à ${V.h2} h, ${Math.round(V.w)} nds ${dirWords(V.dir)}`:V.w!=null?`${Math.round(V.w)} nds`:""]) : ex;
+  return `<div class="mock-mail"><div class="mm-bar"></div><div class="mm-from">Spotiwind, dimanche 18 h</div>
+    <div class="mm-subj">Ta semaine sur ${esc(s ? s.name : "Plage des Minimes")}</div>
+    <div class="mm-hi">${esc(hello())}, voici tes créneaux de la semaine.</div>
+    ${list.map(([d,v,m])=>`<div class="mm-row ${v.startsWith("🚀")?"go":v.startsWith("🤞")?"lim":""}"><b>${esc(d)}</b><span>${esc(v)}</span><span class="muted">${esc(m)}</span></div>`).join("")}
+    <div class="mm-cta">Envoyer à mes potes</div></div>`;
+}
+function viewQuickTh(){
+  const S = mySpots(); if(!S.length){ location.hash = "#/spots"; return ""; }
+  const T = thFor(S[0].id);
+  return `${steps(2)}<div class="row-h"><div><h1>Tes seuils</h1><p class="muted" style="margin:4px 0 0">Pour tes ${S.length} spot${S.length>1?"s":""}. Tu pourras affiner spot par spot (directions, houle, marée) dans « Mes seuils ».</p></div></div>
+  <form class="form" id="qth" style="margin-top:16px;max-width:640px">
+    <fieldset><legend>Tu pratiques</legend>
+      <div class="chipsel">${SPORTS.map(([v,l])=>`<label><input type="checkbox" name="sport" value="${v}" ${onbSports.includes(v)?"checked":""}><span>${l}</span></label>`).join("")}</div>
+      <p class="muted">On s'en sert pour te proposer des seuils de départ.</p></fieldset>
+    <fieldset><legend>Ton vent</legend>
+      <div class="inl"><span style="width:130px">Vent moyen</span><label for="q-wmin">mini</label><input class="num" type="text" inputmode="decimal" id="q-wmin" value="${T.wmin}"><label for="q-wmax">maxi</label><input class="num" type="text" inputmode="decimal" id="q-wmax" value="${T.wmax}"><span>nds</span></div>
+      <p class="muted">En dessous du mini c'est 🏠❌, au-dessus du maxi aussi. Repère : 12 nds ≈ 22 km/h, 20 nds ≈ 37 km/h.</p></fieldset>
+    <fieldset><legend>Quand tu peux rider</legend>
+      <div class="presets">${[["all","Tous les jours","9 h-20 h"],["work","Je bosse","soirs 18 h-21 h + week-end"],["we","Week-end","samedi et dimanche"]].map(([v,l,d],i)=>`<label><input type="radio" name="slot" value="${v}" ${i===1?"checked":""}><span><b>${l}</b><br><small>${d}</small></span></label>`).join("")}</div></fieldset>
+    <p id="qth-err" class="err" role="alert"></p>
+    <div style="display:flex;gap:8px;align-items:center"><button class="primary" type="submit">Continuer</button><a href="#/spots" class="linkbtn">Revenir à mes spots</a></div>
+  </form>`;
+}
+function nlForm(onb){
+  const p = nl || {};
+  return `<form class="form nlform" id="nl-form" data-onb="${onb?1:0}" novalidate>
+    <div class="inl"><label for="nl-prenom" style="width:90px">Prénom *</label><input type="text" id="nl-prenom" autocomplete="given-name" required maxlength="40" value="${esc(p.prenom||"")}" style="flex:1;min-width:160px"></div>
+    <div class="inl"><label for="nl-email" style="width:90px">Email *</label><input type="email" id="nl-email" autocomplete="email" required maxlength="160" value="${esc(p.email||"")}" style="flex:1;min-width:200px"></div>
+    <div class="hp" aria-hidden="true"><label for="nl-web">Ne pas remplir</label><input type="text" id="nl-web" name="website" tabindex="-1" autocomplete="off"></div>
+    ${onb ? "" : `<div style="margin-top:10px;font-weight:600">Tu pratiques <span class="muted" style="font-weight:400">(facultatif)</span></div>
+    <div class="chipsel">${SPORTS.map(([v,l])=>`<label><input type="checkbox" name="nl-sport" value="${v}" ${onbSports.includes(v)?"checked":""}><span>${l}</span></label>`).join("")}</div>`}
+    <div class="inl"><label for="nl-ref" style="width:90px">Qui t'en a parlé ?</label><input type="text" id="nl-ref" maxlength="80" placeholder="facultatif" style="flex:1;min-width:160px"></div>
+    <div class="consents">
+      <label class="check"><input type="checkbox" id="nl-sun"><span><b>Le récap du dimanche soir</b><br><span class="muted">Ta semaine de vent sur tes spots, selon tes seuils, pour t'organiser.</span></span></label>
+      <label class="check"><input type="checkbox" id="nl-j2"><span><b>L'alerte 2 jours avant</b><br><span class="muted">Un email quand une session passe tes seuils, avec la fiabilité. Bientôt disponible.</span></span></label>
+      <label class="check"><input type="checkbox" id="nl-age"><span>J'ai 15 ans ou plus.</span></label>
+      <label class="check"><input type="checkbox" id="nl-cgu"><span>J'accepte les <a href="#/confidentialite" target="_blank">conditions et la politique de confidentialité</a>.</span></label>
+    </div>
+    <p id="nl-err" class="err" role="alert"></p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" type="submit" id="nl-go">Recevoir ma newsletter</button>${onb?`<a href="#/demarrage/fin" class="linkbtn" id="nl-later">Plus tard</a>`:""}</div>
+    <p class="muted" style="font-size:12.5px">Pas de mot de passe : tu reçois un email pour confirmer ton adresse. Désinscription en un clic dans chaque email.</p>
+  </form>`;
+}
+function viewNlOnb(){
+  return `${steps(3)}<div class="nl-grid"><div><h1>Ta newsletter</h1>
+    <p class="muted" style="margin:4px 0 14px">Le dimanche soir, ta semaine sur tes spots. C'est le cœur de Spotiwind.</p>${nlForm(true)}</div>
+    <div class="wl-mock" aria-hidden="true">${nlMock()}</div></div>`;
+}
+function viewOnbEnd(){
+  const pend = nl && nl.pending;
+  return `<section class="onb-end">
+    <div class="big-emoji" aria-hidden="true">${pend?(nl.status==="queued"?"✅":"📬"):"🤙"}</div>
+    <h1>${pend&&nl.status==="queued"?`C'est noté${prenom()?", "+esc(prenom()):""} !`:pend?`Regarde ta boîte mail${prenom()?", "+esc(prenom()):""}`:`C'est prêt${prenom()?", "+esc(prenom()):""} !`}</h1>
+    ${pend&&nl.status==="queued"?`<p class="wl-lead">Ton inscription est enregistrée. Les envois démarrent très bientôt : tu recevras un email à <b>${esc(nl.email)}</b> pour confirmer ton adresse, puis ta première newsletter un dimanche soir.</p>`
+      :pend?`<p class="wl-lead">On vient d'envoyer un email à <b>${esc(nl.email)}</b>. Clique sur le lien pour confirmer ta newsletter. Pense à regarder dans les spams ou l'onglet Promotions.</p>`
+      :`<p class="wl-lead">Tes spots et tes seuils sont enregistrés. Tu pourras t'abonner à la newsletter quand tu veux, avec « La newsletter de ton spot ! » en haut de la page.</p>`}
+    ${a2hsHtml()}
+    <div class="actions" style="margin-top:24px"><button class="primary big" id="onb-done">Voir mes spots 🚀</button>${shareAppBtn("big")}</div>
+  </section>`;
+}
+function viewConfirm(){
+  if(!route().token) return nl && nl.token ? confirmedHtml(nl) : `<section class="onb-end"><h1>Rien à confirmer ici</h1><a class="btn primary big" href="#/">Voir mes spots 🚀</a></section>`;
+  return `<section class="onb-end"><div class="big-emoji">⏳</div><h1>Confirmation en cours…</h1><p class="muted" id="cf-msg"></p></section>`;
+}
+const confirmedHtml = R => `<section class="onb-end"><div class="big-emoji">✅</div><h1>C'est confirmé, ${esc(R.prenom)} !</h1>
+      <p class="wl-lead">${R.nl_sunday?"Rendez-vous dimanche soir pour ta première newsletter.":"Ton inscription est confirmée."}${R.nl_j2?" Les alertes J-2 arriveront dès qu'elles seront prêtes.":""}</p>
+      <a class="btn primary big" href="#/">Voir mes spots 🚀</a></section>`;
+async function doConfirm(t){
+  try{
+    const j = await insc({action:"confirm", confirm:t});
+    adoptRider(j.token, j.rider);
+    $("#app").innerHTML = confirmedHtml(j.rider);
+    history.replaceState(null, "", location.pathname + location.search + "#/confirme"); lastRoute = location.hash;
+  }catch(e){
+    $("#app").innerHTML = `<section class="onb-end"><div class="big-emoji">🤔</div><h1>Ce lien ne marche plus</h1><p class="wl-lead">${esc(e.message)}.</p>
+      <p>${nl&&nl.token?"Ton adresse est peut-être déjà confirmée.":""} <a href="#/newsletter">Aller à ma newsletter</a></p></section>`;
+  }
+}
+function viewManage(){ return `<div class="row-h"><div><h1>La newsletter de ton spot !</h1></div></div><div id="nl-box" style="max-width:640px;margin-top:12px"><p class="muted">Chargement…</p></div>`; }
+async function loadManage(tokenFromUrl){
+  const box = $("#nl-box"); if(!box) return;
+  if(tokenFromUrl){ history.replaceState(null, "", location.pathname + location.search + "#/newsletter"); lastRoute = location.hash; }
+  const token = tokenFromUrl || (nl && nl.token);
+  if(!token){
+    box.innerHTML = `${nl&&nl.pending&&nl.status==="queued"?`<div class="card warn-card">✅ Inscription enregistrée pour <b>${esc(nl.email)}</b> : l'email de confirmation partira à l'ouverture des envois.</div>`:""}${nl&&nl.pending&&nl.status!=="queued"?`<div class="card warn-card">En attente de confirmation pour <b>${esc(nl.email)}</b>. Clique sur le lien reçu par email. <button type="button" class="linkbtn" id="nl-resend">Renvoyer l'email</button></div>`:""}
+      <div class="card"><h2 style="font-size:18px;margin-top:0">La newsletter de tes spots</h2><p class="muted" style="margin-top:0">Chaque dimanche soir, ta semaine de vent sur ${mySpots().length?esc(mySpots().map(s=>s.name).join(", ")):"tes spots"}, selon tes seuils.</p>${nlForm(false)}</div>
+      <details class="card"><summary style="cursor:pointer;font-weight:600">Déjà inscrit sur un autre appareil ?</summary>
+        <p class="muted">On t'envoie ton lien de gestion par email : il retrouve tes réglages ici.</p>
+        <div class="inl"><input type="email" id="nl-link-email" placeholder="ton email" style="flex:1;min-width:200px"><button type="button" id="nl-link">Recevoir mon lien</button></div><p id="nl-link-msg" class="muted"></p></details>`;
+    return;
+  }
+  try{
+    const j = await insc({action:"get", token});
+    adoptRider(token, j.rider);
+    const R = j.rider;
+    box.innerHTML = `<div class="card">
+      <p style="margin-top:0">Salut <b>${esc(R.prenom)}</b>. Adresse : ${esc(R.email)} ${R.confirmed?`<span class="tagok">confirmée</span>`:""}</p>
+      <div class="inl"><label for="nl-new-prenom" style="width:90px">Prénom</label><input type="text" id="nl-new-prenom" maxlength="40" value="${esc(R.prenom)}" style="flex:1;min-width:160px"><button type="button" id="nl-save-prenom">Enregistrer</button></div>
+      <label class="check"><input type="checkbox" data-nlpref="nl_sunday" ${R.nl_sunday?"checked":""}><span><b>Le récap du dimanche soir</b></span></label>
+      <label class="check"><input type="checkbox" data-nlpref="nl_j2" ${R.nl_j2?"checked":""}><span><b>L'alerte 2 jours avant</b> <span class="muted">(bientôt)</span></span></label>
+      <p class="muted" id="nl-pref-msg" aria-live="polite">${R.unsubscribed?"Tu ne reçois plus aucun email.":"Enregistré automatiquement."}</p>
+      <div style="font-weight:600;margin-top:12px">Spots suivis</div>
+      <p class="muted" style="margin:4px 0 0">${(R.spots||[]).length?esc(R.spots.map(s=>s.name).join(", ")):"aucun"}. Ils suivent tes choix dans <a href="#/spots">Réglages</a> et tes seuils dans chaque spot.</p></div>
+    <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" id="nl-unsub">Me désinscrire de tout</button>
+      <button type="button" id="nl-forget">Oublier sur cet appareil</button>
+      <button type="button" id="nl-delete" class="danger">Supprimer mes données</button></div>
+      <p class="muted" style="font-size:12.5px">« Supprimer » efface définitivement ton prénom, ton email et tes réglages de nos serveurs.</p></div>`;
+  }catch(e){
+    box.innerHTML = `<div class="card"><p class="err">${esc(e.message)}.</p><p><button type="button" id="nl-forget">Recommencer l'inscription</button></p></div>`;
+  }
+}
+function viewPrivacy(){
+  return `<article class="card prose" style="max-width:760px">
+  <h1>Conditions et confidentialité</h1>
+  <p class="muted">Dernière mise à jour : 30 novembre 2026</p>
+  <h2>Ce qu'est Spotiwind</h2>
+  <p>Spotiwind est un service gratuit, édité à titre personnel par Théo Joly, qui réunit pour tes spots des prévisions, des relevés de vent, la marée et des webcams, et t'envoie une newsletter. Les informations sont fournies sans garantie : vérifie toujours les conditions sur place, la sécurité reste ta responsabilité. Les données de marée sont calculées et ne doivent pas servir à la navigation.</p>
+  <h2>Les données que l'on collecte</h2>
+  <ul><li><b>Pour la newsletter</b> : ton prénom, ton email, tes choix d'emails (récap du dimanche, alerte J-2), la date de ton accord, et en option tes sports et qui t'a parlé de Spotiwind.</li>
+  <li><b>Tes réglages</b> : tes 3 spots (nom et position) et tes seuils, pour calculer tes prévisions.</li>
+  <li>Sans inscription, tes réglages restent uniquement dans ton navigateur.</li></ul>
+  <h2>Pourquoi</h2>
+  <p>Uniquement pour t'envoyer les emails que tu as choisis et les calculer selon tes réglages. Base légale : ton consentement, que tu peux retirer à tout moment. Aucune revente, aucune publicité, aucun traçage.</p>
+  <h2>Mesure d'audience</h2>
+  <p>Pour savoir combien de riders utilisent Spotiwind et si les partages marchent, ton navigateur garde un identifiant tiré au hasard, qui n'est relié ni à ton nom ni à ton email. On compte une visite par jour, les clics sur les boutons de partage et les arrivées par un lien partagé. Pas d'adresse IP conservée, pas de publicité, rien n'est revendu ni croisé avec d'autres sites. Ces données sont effacées au bout de 13 mois.</p>
+  <h2>Où elles sont stockées</h2>
+  <p>Chez Supabase (serveurs dans l'Union européenne) ; les emails partent via Brevo (France). Le site est hébergé par GitHub Pages.</p>
+  <h2>Combien de temps</h2>
+  <p>Tant que tu es inscrit. Si tu te désinscris, tes données sont effacées au plus tard 12 mois après ; tu peux aussi les supprimer immédiatement depuis « La newsletter de ton spot ! ».</p>
+  <h2>Tes droits</h2>
+  <p>Accès, rectification, effacement, opposition et portabilité : depuis la page <a href="#/newsletter">La newsletter de ton spot !</a>${CONTACT_EMAIL?` ou en écrivant à <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`:""}. Tu peux aussi saisir la CNIL (cnil.fr).</p>
+  <h2>Sources des données</h2>
+  <p>Météo-France (Licence Ouverte Etalab), Open-Meteo (CC BY 4.0), api-maree.fr (CC BY 4.0), OpenStreetMap, webcams Skaping et Viewsurf.</p>
+  <p><a href="#/">← Retour</a></p></article>`;
+}
+
+/* ================= Logo : l'éolienne tourne à la vitesse du vent ================= */
+function spinLogo(){
+  const s = mySpots()[0], el = document.querySelector(".logo"); if(!s || !el) return;
+  let w = null; const b = beaconsFor(s,1)[0];
+  if(b){ const r = readBeacon(b); if(r.age!=null && r.age<=30) w = r.w; }
+  if(w==null){ const A = state.fc[s.id]?.models?.arome?.map; const o = A?.[nowKeys().hour]; if(o) w = o.w; }
+  if(w==null) return;
+  el.style.setProperty("--spin", Math.max(0.5, 8/(1+w/4)).toFixed(2)+"s");
+  el.title = `L'éolienne tourne à la vitesse du vent sur ${s.name} : ${Math.round(w)} nds`;
+}
+
+/* ================= Tuto de première session : visite guidée de l'accueil ================= */
+const TOUR_KEY = "spotiwind_tour_done";
+const TOUR = [
+  {sel:null, t:()=>prenom() ? `Bienvenue ${prenom()}` : "Bienvenue sur Spotiwind", x:"En 1 minute, on te montre comment savoir où et quand aller rider. Tu peux passer à tout moment."},
+  {sel:".hero", t:"Ta prochaine session", x:"La meilleure session à venir sur tes spots, selon tes seuils et tes créneaux : jour, heures, vent, fiabilité, ciel, eau et marée. « Envoyer à mes potes » la partage sur WhatsApp."},
+  {sel:".wt", t:"Ta semaine sur tes spots", x:"Une ligne par spot, une case par jour : le vent moyen, les rafales en exposant, 🔥 à 🔥🔥🔥 quand ça passe tes seuils, 🤞 quand c'est limite, et la fiabilité des prévisions. Touche une case pour le détail heure par heure."},
+  {sel:".now-g", t:"En ce moment", x:"Le relevé de la station Météo-France la plus proche, l'AROME des 2 prochaines heures, la marée et la webcam, qui ne se charge que si tu la lances."},
+  {sel:'.wt th[scope="row"] a', t:"Le détail et tes seuils", x:"Touche le nom d'un spot pour le tableau heure par heure, toutes ses webcams, la marée et « Mes seuils » : vent, rafales, directions, houle, marée et créneaux jour par jour."},
+  {sel:'header a[href="#/newsletter"]', t:"La newsletter de ton spot !", x:"Chaque dimanche soir, ce tableau par email, calculé avec tes seuils. Inscris-toi ou gère tes emails ici."},
+  {sel:'header a[href="#/spots"]', t:"Changer de spots", x:"Dans « Réglages », choisis tes 3 spots ou ajoutes-en un nouveau en posant une épingle sur la carte."},
+  {sel:null, t:()=>prenom() ? `À toi de jouer, ${prenom()}` : "À toi de jouer", x:isStandalone() ? "Spotiwind est sur ton écran d'accueil : un coup d'œil avant de partir, et tu sais si ça vaut le coup." : "Pense à mettre Spotiwind sur l'écran d'accueil de ton téléphone : la marche à suivre est en bas de la page « Réglages »."}
+];
+const tour = {on:false, i:0};
+const tourEl = sel => { if(!sel) return null; const el = [...document.querySelectorAll(sel)].find(e=>e.offsetParent!==null || e.getClientRects().length); return el || null; };
+function startTour(){
+  if(route().name!=="home"){ location.hash = "#/"; }
+  tour.on = true;
+  if(!$("#tour")){ const d = document.createElement("div"); d.id = "tour"; d.innerHTML = `<div class="tour-hole"></div><div class="tour-pop" role="dialog" aria-modal="true" aria-labelledby="tour-t"></div>`; document.body.appendChild(d); }
+  document.addEventListener("keydown", tourKeys);
+  tourGo(0);
+}
+function tourKeys(e){ if(!tour.on) return; if(e.key==="Escape") endTour(); else if(e.key==="ArrowRight") tourGo(tour.i+1); else if(e.key==="ArrowLeft") tourGo(tour.i-1); }
+function tourGo(i){
+  if(i<0) i = 0;
+  // on saute les étapes dont l'élément n'est pas affiché (pas de webcam, pas de station…)
+  const dir = i>=tour.i ? 1 : -1;
+  while(i>=0 && i<TOUR.length && TOUR[i].sel && !tourEl(TOUR[i].sel)) i += dir;
+  if(i>=TOUR.length){ endTour(); return; }
+  if(i<0) i = 0;
+  tour.i = i;
+  const st = TOUR[i], el = tourEl(st.sel);
+  if(el) el.scrollIntoView({block:"center", behavior:"smooth"});
+  const n = TOUR.length, last = i===n-1;
+  $("#tour .tour-pop").innerHTML = `<div class="tour-step">${i+1} / ${n}</div><h3 id="tour-t">${esc(typeof st.t==="function" ? st.t() : st.t)}</h3><p>${st.x}</p>
+    <div class="tour-dots">${TOUR.map((_,k)=>`<span class="${k===i?"on":""}"></span>`).join("")}</div>
+    <div class="tour-btns">${last?"":`<button type="button" data-tour="end" class="linkbtn">Passer</button>`}<span style="flex:1"></span>
+      ${i>0?`<button type="button" data-tour="prev">←</button>`:""}<button type="button" class="primary" data-tour="${last?"end":"next"}">${last?"C'est parti 🚀":i===0?"On y va":"Suivant"}</button></div>`;
+  setTimeout(tourPlace, el ? 350 : 0);
+  tourPlace();
+  $("#tour .tour-pop button.primary").focus({preventScroll:true});
+}
+function tourPlace(){
+  if(!tour.on || !$("#tour")) return;
+  const st = TOUR[tour.i], el = tourEl(st.sel), hole = $("#tour .tour-hole"), pop = $("#tour .tour-pop");
+  const vw = window.innerWidth, vh = window.innerHeight, pw = Math.min(360, vw-24);
+  pop.style.width = pw+"px";
+  if(!el){ hole.style.cssText = "top:50%;left:50%;width:0;height:0"; pop.style.left = ((vw-pw)/2)+"px"; pop.style.top = Math.max(12,(vh-pop.offsetHeight)/2)+"px"; return; }
+  const r = el.getBoundingClientRect(), m = 6;
+  hole.style.cssText = `top:${r.top-m}px;left:${r.left-m}px;width:${r.width+2*m}px;height:${r.height+2*m}px`;
+  const below = r.bottom + 12 + pop.offsetHeight < vh || r.top < pop.offsetHeight + 24;
+  let top = below ? r.bottom + 12 : r.top - pop.offsetHeight - 12;
+  top = Math.max(12, Math.min(top, vh - pop.offsetHeight - 12));
+  pop.style.top = top+"px";
+  pop.style.left = Math.max(12, Math.min(r.left + r.width/2 - pw/2, vw - pw - 12))+"px";
+}
+function endTour(){
+  tour.on = false; lsSet(TOUR_KEY, true);
+  $("#tour")?.remove(); document.removeEventListener("keydown", tourKeys);
+}
+window.addEventListener("resize", ()=>tour.on && tourPlace());
+window.addEventListener("scroll", ()=>tour.on && tourPlace(), {passive:true});
+
+/* ================= Routeur et rendu ================= */
+function route(){
+  const p = location.hash.replace(/^#\/?/,"").split("/").map(decodeURIComponent);
+  if(p[0]==="confirme") return {name:"confirm", token:p[1]};
+  if(p[0]==="newsletter") return {name:"manage", token:p[1]};
+  if(p[0]==="confidentialite") return {name:"privacy"};
+  if(p[0]==="stats") return {name:"stats"};
+  // première visite : bienvenue → spots → seuils → newsletter → fin
+  if(!lsGet(ONB_KEY,false)){
+    if(p[0]==="spots") return {name:"spots"};
+    if(p[0]==="demarrage" && p[1]==="seuils") return {name:"qth"};
+    if(p[0]==="demarrage" && p[1]==="newsletter") return {name:"nlonb"};
+    if(p[0]==="demarrage" && p[1]==="fin") return {name:"onbend"};
+    return {name:"welcome"};
+  }
+  if(p[0]==="spot") return {name:"spot", id:p[1], day:p[2]};
+  if(p[0]==="seuils") return {name:"seuils", id:p[1], pi:+(p[2]||0)||0};
+  if(p[0]==="spots") return {name:"spots"};
+  return {name:"home"};
+}
+let lastRoute = "";
+function nextSession(){
+  const list = [];
+  for(const s of mySpots()){
+    const F = state.fc[s.id]; if(!F) continue;
+    for(const k of weekDays()){ const V = dayVerdictAll(s,F,k,s.id); if(V.v==="go"){ list.push({s,k,V}); break; } }
+  }
+  list.sort((a,b)=> a.k.localeCompare(b.k) || a.V.h1-b.V.h1 || b.V.fl-a.V.fl);
+  return list[0] || null;
+}
+
+/* Espaces insécables avant les unités, pour ne jamais laisser « % » ou « h » seul en début de ligne */
+function nbsp(h){ return h.replace(/(\d) (h\b|%|nds|nœuds|°C|m\b|km\b|min\b|s\b)/g, "$1\u00a0$2").replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0"); }
+
+function renderTabs(route){
+  const items = [`<a href="#/" class="${route.name==="home"?"on":""}">Accueil</a>`]
+    .concat(mySpots().map(s=>`<a href="#/spot/${esc(s.id)}" class="${route.name==="spot"&&route.id===s.id?"on":""}">${esc(s.name)}</a>`));
+  $("#tabs").innerHTML = items.join("");
+}
+
+function render(fromRefresh){
+  const r = route(), key = location.hash;
+  // ne pas écraser un formulaire en cours de saisie lors des actualisations automatiques
+  if(fromRefresh && r.name!=="home" && r.name!=="spot" && key===lastRoute){
+    const pv = $("#th-preview"), s = spotById(r.id); if(pv && s) pv.innerHTML = thPreview(s, r.pi||0);
+    spinLogo(); return; }
+  const playing = fromRefresh && key===lastRoute ? [...document.querySelectorAll(".screen iframe")].length : 0;
+  if(playing) { renderTabs(r); spinLogo(); return; }
+  spinLogo();
+  renderTabs(r);
+  const V = {spot:()=>viewSpot(r.id, r.day), seuils:()=>viewSeuils(r.id, r.pi), spots:()=>viewSpots(!lsGet(ONB_KEY,false)), welcome:viewWelcome, qth:viewQuickTh,
+    nlonb:viewNlOnb, onbend:viewOnbEnd, confirm:viewConfirm, manage:viewManage, privacy:viewPrivacy, stats:viewStats, home:viewHome};
+  const html = (V[r.name] || viewHome)();
+  if(tour.on && r.name!=="home") endTour();
+  if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; draftPin = null; }
+  $("#app").innerHTML = nbsp(html);
+  if($("#map")) initMap();
+  if(r.name==="confirm" && r.token) doConfirm(r.token);
+  if(r.name==="manage") loadManage(r.token);
+  if(r.name==="stats") loadStats();
+  document.body.classList.toggle("onb", ["welcome","spots","qth","nlonb","onbend"].includes(r.name) && !lsGet(ONB_KEY,false));
+  if(key!==lastRoute) window.scrollTo(0,0);
+  lastRoute = key;
+}
+window.addEventListener("hashchange", ()=>render(false));
+
+/* ================= Événements ================= */
+document.addEventListener("click", e=>{
+  const sh = e.target.closest("a[data-share]");
+  if(sh){ const s = spotById(sh.dataset.share); if(s){ sh.href = shareUrl(s); track("share_spot"); } return; }
+  const sa = e.target.closest("button[data-shareapp]");
+  if(sa){ shareApp(sa); return; }
+  const play = e.target.closest("button[data-play]");
+  if(play){ const c = cams.find(x=>x.id===play.dataset.play); if(!c) return;
+    const sc = play.closest(".screen");
+    const src = safeUrl(c.url); if(!src){ sc.innerHTML = `<p class="err">Adresse de webcam invalide : elle doit commencer par https://.</p>`; return; }
+    sc.innerHTML = `<iframe src="${esc(src)}" title="Webcam ${esc(c.name)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>`; sc.classList.add("playing"); return; }
+  if(e.target.closest("#tour-start")){ startTour(); return; }
+  if(e.target.closest("[data-tour]")){ const a = e.target.closest("[data-tour]").dataset.tour;
+    if(a==="next") tourGo(tour.i+1); else if(a==="prev") tourGo(tour.i-1); else endTour(); return; }
+  const cdel = e.target.closest("button[data-camdel]");
+  if(cdel){ cams = cams.filter(c=>c.id!==cdel.dataset.camdel); saveCams(); render(false); return; }
+  if(e.target.id==="c-add"){
+    const name=$("#c-name").value.trim(), url=normUrl($("#c-url").value);
+    if(!name || !/^https:\/\/[^\s"'<>]+$/i.test(url)){ $("#c-err").textContent="Renseigne un nom et une adresse commençant par https://."; return; }
+    cams.push({id:"c"+Date.now(), spot:e.target.dataset.spot, name, url}); saveCams(); render(false); return; }
+  const sdel = e.target.closest("button[data-sdel]");
+  if(sdel){ e.preventDefault(); const id = sdel.dataset.sdel; spots = spots.filter(s=>s.id!==id); saveSpots();
+    if(my) { my = my.filter(x=>x!==id); saveMy(); } render(false); return; }
+  if(e.target.id==="geo"){
+    if(!navigator.geolocation || !LMAP) return;
+    e.target.textContent = "Localisation…";
+    navigator.geolocation.getCurrentPosition(p=>{ LMAP.setView([p.coords.latitude,p.coords.longitude], 12); e.target.textContent = "Autour de moi"; },
+      ()=>{ e.target.textContent = "Position refusée"; }, {timeout:8000});
+    return; }
+  const qr = e.target.closest("button.qr");
+  if(qr){ LMAP && LMAP.setView([+qr.dataset.lat, +qr.dataset.lon], 14); $("#q-res").innerHTML = `<span class="muted">Touche maintenant l'endroit exact où tu mets à l'eau.</span>`; return; }
+  if(e.target.id==="d-cancel"){ draft = null; if(draftPin){ draftPin.remove(); draftPin = null; } $("#draft").innerHTML = ""; return; }
+  if(e.target.id==="d-add"){
+    const name = $("#d-name").value.trim();
+    if(!name){ $("#d-err").textContent = "Donne un nom à ton spot."; return; }
+    const id = "s"+Date.now(), keepSel = selectedIds();
+    spots.push({id, name, lat:draft.lat, lon:draft.lon}); saveSpots();
+    my = keepSel.length < MAX_SPOTS ? [...keepSel, id] : keepSel; saveMy();
+    draft = null; render(false);
+    setTimeout(()=>$("#pick-save")?.scrollIntoView({behavior:"smooth", block:"center"}), 50);
+    return; }
+  if(e.target.id==="pick-save"){
+    const ids = [...document.querySelectorAll("#pick-list input:checked")].map(i=>i.value).slice(0,MAX_SPOTS);
+    if(!ids.length){ $("#pick-count").textContent = "Choisis au moins un spot."; return; }
+    my = ids; saveMy();
+    if(!lsGet(ONB_KEY,false)){ location.hash = "#/demarrage/seuils"; refresh(false); return; }
+    location.hash = "#/"; render(false); refresh(false); return; }
+  if(e.target.id==="btn-add"){
+    const name = $("#n-name").value.trim(), lat = parseFloat($("#n-lat").value), lon = parseFloat($("#n-lon").value);
+    if(!name || isNaN(lat) || isNaN(lon) || Math.abs(lat)>90 || Math.abs(lon)>180){ $("#add-err").textContent = "Renseigne un nom et des coordonnées GPS valides (ex. 46.15 et -1.20)."; return; }
+    spots.push({id:"s"+Date.now(), name, lat:+lat.toFixed(4), lon:+lon.toFixed(4)});
+    saveSpots(); render(false); return; }
+  if(e.target.id==="tide-save"){
+    const tr = $("#tide-ref").value.trim();
+    try{ (tr && tr!==TIDE_REF_DEFAULT) ? localStorage.setItem(TIDE_REF_KEY, tr) : localStorage.removeItem(TIDE_REF_KEY); }catch(err){}
+    state.tideModel = null; e.target.textContent = "Enregistré ✓"; return; }
+  if(e.target.id==="th-reset"){ const f = $("#th-form"), id = f.dataset.id, pi = +f.dataset.pi || 0, P = profilesFor(id), sp = P[pi].sport, w = SPORT_WIND[sp];
+    P[pi] = {sport: sp, ...(w ? {wmin:w[0], wmax:w[1]} : {})}; saveProfiles(id, P); render(false); return; }
+  if(e.target.id==="padd-btn"){ const f = $("#th-form"), id = f.dataset.id, pi = +f.dataset.pi || 0, sp = $("#padd-sel").value, P = profilesFor(id), w = SPORT_WIND[sp] || [12,30];
+    // le nouveau sport reprend directions, marée et créneaux du profil affiché, avec le vent conseillé pour ce sport
+    P.push({...P[pi], sport: sp, wmin: w[0], wmax: w[1], gmin: null, gmax: null});
+    if(P.length===2 && !P[0].sport) P[0].sport = (onbSports.find(x=>x!==sp)) || null;
+    saveProfiles(id, P); location.hash = `#/seuils/${encodeURIComponent(id)}/${P.length-1}`; return; }
+  if(e.target.id==="pdel-btn"){ const f = $("#th-form"), id = f.dataset.id, pi = +f.dataset.pi || 0, P = profilesFor(id);
+    if(P.length<2) return; P.splice(pi,1); saveProfiles(id, P); location.hash = `#/seuils/${encodeURIComponent(id)}/0`; return; }
+});
+document.addEventListener("input", e=>{ if(e.target.id==="nl-prenom") lsSet(PRENOM_KEY, e.target.value.trim().slice(0,40)); });
+document.addEventListener("input", e=>{ if(e.target.id==="d-name"){ e.target.dataset.touched = "1"; if(draft){ draft.name = e.target.value; draft.auto = false; } } });
+document.addEventListener("submit", e=>{ if(e.target.id!=="geo-search") return; e.preventDefault(); const q = $("#q").value.trim(); if(q) geoSearch(q); });
+document.addEventListener("change", e=>{
+  if(e.target.closest("#pick-list") && e.target.type==="checkbox") setTimeout(()=>{ if(LMAP) paintMarkers(); });
+  if(e.target.closest("#pick-list") && e.target.type==="checkbox"){
+    const checked = [...document.querySelectorAll("#pick-list input:checked")];
+    if(checked.length>MAX_SPOTS){ e.target.checked = false; }
+    $("#pick-count").textContent = `${Math.min(checked.length,MAX_SPOTS)}/${MAX_SPOTS} sélectionné(s)${checked.length>MAX_SPOTS?" : 3 spots au maximum.":""}`;
+  }
+});
+// lit le formulaire des seuils ; renvoie {err} si une valeur est incohérente
+function readTh(){
+  const v = k => { const el = $("#"+k); if(!el) return null; const x = el.value.trim(); return x==="" ? null : parseFloat(x.replace(",",".")); };
+  const wmin = v("wmin"), wmax = v("wmax"), gmin = v("gmin"), gmax = v("gmax");
+  if(wmin==null || wmax==null || wmin<0 || wmax<=wmin) return {err:"Le vent moyen mini doit être inférieur au vent moyen maxi."};
+  if(gmin!=null && gmax!=null && gmax<=gmin) return {err:"Les rafales mini doivent être inférieures aux rafales maxi."};
+  if(gmax!=null && gmax<wmin) return {err:"Les rafales maxi ne peuvent pas être sous ton vent moyen mini."};
+  const dirs = [...document.querySelectorAll('input[name="dir"]:checked')].map(i=>i.value);
+  if(!dirs.length) return {err:"Coche au moins une direction."};
+  const days = [0,1,2,3,4,5,6].map(i=>{
+    const r = [[v(`d${i}-a1`), v(`d${i}-b1`)]];
+    if($(`#d${i}-a2`)) r.push([v(`d${i}-a2`), v(`d${i}-b2`)]);
+    return {on: $(`#d${i}-on`).checked, r};
+  });
+  for(const [i,D] of days.entries()) for(const [a,b] of D.r) if(D.on && !(a<b))
+    return {err:`${["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][i]} : l'heure de fin doit être après l'heure de début.`};
+  if(!days.some(D=>D.on)) return {err:"Coche au moins un jour."};
+  const swellMin = v("swmin"), swellMax = v("swmax"), perMin = v("permin"), perMax = v("permax");
+  if(swellMin!=null && swellMax!=null && swellMax<=swellMin) return {err:"La houle mini doit être inférieure à la houle maxi."};
+  if(perMin!=null && perMax!=null && perMax<=perMin) return {err:"La période mini doit être inférieure à la période maxi."};
+  const list = [...document.querySelectorAll("#th-form .tcond")].map(el=>{ const j = el.dataset.j;
+    return { hmin: v("hmin"+j), hmax: v("hmax"+j), cmin: v("cmin"+j), cmax: v("cmax"+j), moment: $("#moment"+j).value }; });
+  for(const [j,q] of list.entries()){
+    const n = list.length>1 ? `Condition ${j+1} : ` : "";
+    if(q.hmin!=null && q.hmax!=null && q.hmax<=q.hmin) return {err:n+"la hauteur d'eau mini doit être inférieure à la maxi."};
+    if(q.cmin!=null && q.cmax!=null && q.cmax<q.cmin) return {err:n+"le coefficient mini doit être inférieur au maxi."};
+  }
+  return {th:{ sport: ($("#p-sport")||{}).value || null, wmin, wmax, gmin, gmax, dirs, swellMin, swellMax, perMin, perMax,
+    tide: { on: $("#t-on").checked, block: $("#t-block").checked, list: list.length ? list : [newTideCond()] },
+    slots: { days } }};
+}
+function autosaveTh(){
+  const f = $("#th-form"); if(!f) return false;
+  document.querySelectorAll(".dirs label").forEach(l=>l.classList.toggle("on", l.querySelector("input").checked));
+  document.querySelectorAll(".slot").forEach(el=>el.classList.toggle("off", !el.querySelector(".sday input").checked));
+  const R = readTh();
+  $("#th-err").textContent = R.err || "";
+  if(R.err) return false;
+  const id = f.dataset.id, pi = +f.dataset.pi || 0;
+  const tab = document.querySelector(`.ptabs a[href$="/${pi}"]`);
+  if(tab) tab.textContent = sportName(R.th.sport) || (profilesFor(id).length>1 ? "Tous sports" : "Mes seuils");
+  saveTh(id, R.th, pi);
+  const s = spotById(id);
+  $("#th-preview").innerHTML = thPreview(s, pi);
+  $("#th-saved").textContent = "Enregistré ✓ " + hm(new Date());
+  return true;
+}
+document.addEventListener("input", e=>{ if(e.target.closest("#th-form")) autosaveTh(); });
+document.addEventListener("change", e=>{ if(e.target.closest("#th-form")) autosaveTh(); });
+// ajouter / retirer une 2e plage, préréglages : on enregistre puis on redessine le formulaire
+function thRedraw(mut){
+  const f = $("#th-form"), id = f.dataset.id, pi = +f.dataset.pi || 0, R = readTh();
+  const T = R.th || thFor(id, pi); mut(T); saveTh(id, T, pi);
+  const y = window.scrollY; render(false); window.scrollTo(0,y);
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("#th-form button[data-r2add], #th-form button[data-r2del], #th-form button[data-preset], #th-form button[data-tadd], #th-form button[data-tdel]");
+  if(!b) return;
+  if(b.dataset.tadd){ thRedraw(T=>{ if(T.tide.list.length<MAX_TIDES) T.tide.list.push(newTideCond()); T.tide.on = true; }); return; }
+  if(b.dataset.tdel!=null){ thRedraw(T=>{ T.tide.list.splice(+b.dataset.tdel,1); if(!T.tide.list.length) T.tide.list=[newTideCond()]; }); return; }
+  if(b.dataset.r2add) thRedraw(T=>{ const D=T.slots.days[+b.dataset.r2add]; const end=D.r[0][1]; D.r[1]=[Math.min(end+1,23), Math.min(end+3,24)]; if(D.r[1][0]>=D.r[1][1]) D.r[1]=[18,21]; });
+  else if(b.dataset.r2del) thRedraw(T=>{ T.slots.days[+b.dataset.r2del].r.length = 1; });
+  else thRedraw(T=>{ const p=b.dataset.preset;
+    T.slots.days = [0,1,2,3,4,5,6].map(i=>{ const we = i===0||i===6;
+      return p==="all" ? {on:true,r:[[9,20]]} : p==="work" ? {on:true,r:[we?[9,20]:[18,21]]} : {on:we,r:[[9,20]]}; }); });
+});
+document.addEventListener("submit", e=>{
+  if(e.target.id!=="th-form") return;
+  e.preventDefault();
+  if(autosaveTh()) location.hash = "#/spot/" + encodeURIComponent(e.target.dataset.id);
+});
+
+/* ================= Événements : onboarding et newsletter ================= */
+const SPORT_WIND = {wing:[12,30], kite:[14,32], parawing:[12,28], windsurf:[16,35], foil:[10,25], surf:[0,12], sup:[0,10]};
+document.addEventListener("change", e=>{
+  if(e.target.name==="sport" && e.target.closest("#qth")){
+    onbSports = [...document.querySelectorAll('#qth input[name="sport"]:checked')].map(i=>i.value);
+    const w = onbSports.map(x=>SPORT_WIND[x]).filter(Boolean)[0];
+    if(w && e.target.checked){ $("#q-wmin").value = w[0]; $("#q-wmax").value = w[1]; }
+  }
+  const pref = e.target.closest("input[data-nlpref]");
+  if(pref && nl && nl.token){
+    const msg = $("#nl-pref-msg"); msg.textContent = "Enregistrement…";
+    insc({action:"update", token:nl.token, [pref.dataset.nlpref]: pref.checked})
+      .then(j=>{ adoptRider(nl.token, j.rider); msg.textContent = j.rider.unsubscribed ? "Tu ne reçois plus aucun email." : "Enregistré ✓"; })
+      .catch(err=>{ msg.textContent = err.message; pref.checked = !pref.checked; });
+  }
+});
+document.addEventListener("submit", async e=>{
+  if(e.target.id==="qth"){
+    e.preventDefault();
+    const num = id => { const v = $("#"+id).value.trim().replace(",","."); return v==="" ? null : parseFloat(v); };
+    const wmin = num("q-wmin"), wmax = num("q-wmax");
+    if(wmin==null || wmax==null || wmin<0 || wmax<=wmin){ $("#qth-err").textContent = "Le vent mini doit être inférieur au vent maxi."; return; }
+    const slot = (document.querySelector('#qth input[name="slot"]:checked')||{}).value || "all";
+    const days = [0,1,2,3,4,5,6].map(i=>{ const we = i===0||i===6;
+      return slot==="all" ? {on:true,r:[[9,20]]} : slot==="work" ? {on:true,r:[we?[9,20]:[18,21]]} : {on:we,r:[[9,20]]}; });
+    onbSports = [...document.querySelectorAll('#qth input[name="sport"]:checked')].map(i=>i.value);
+    mySpots().forEach(s=>{ const T = thFor(s.id);
+      if(onbSports.length>1) saveProfiles(s.id, onbSports.map((sp,i)=>{ const w = SPORT_WIND[sp] || [wmin,wmax];
+        return {...T, sport: sp, wmin: i===0 ? wmin : w[0], wmax: i===0 ? wmax : w[1], slots:{days}}; }));
+      else saveProfiles(s.id, [{...T, sport: onbSports[0] || null, wmin, wmax, slots:{days}}]); });
+    location.hash = "#/demarrage/newsletter";
+    return;
+  }
+  if(e.target.id==="nl-form"){
+    e.preventDefault();
+    const err = $("#nl-err"), val = id => ($("#"+id)?.value || "").trim(), chk = id => !!$("#"+id)?.checked;
+    const prenom = val("nl-prenom"), email = val("nl-email");
+    err.textContent = "";
+    if(!prenom){ err.textContent = "Indique ton prénom."; $("#nl-prenom").focus(); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ err.textContent = "Cette adresse email ne semble pas valide."; $("#nl-email").focus(); return; }
+    if(!chk("nl-sun") && !chk("nl-j2")){ err.textContent = "Coche au moins un email : le récap du dimanche ou l'alerte J-2."; return; }
+    if(!chk("nl-age")){ err.textContent = "Spotiwind est réservé aux 15 ans et plus."; return; }
+    if(!chk("nl-cgu")){ err.textContent = "Il faut accepter les conditions et la politique de confidentialité."; return; }
+    const sports = e.target.querySelector('input[name="nl-sport"]') ? [...document.querySelectorAll('input[name="nl-sport"]:checked')].map(i=>i.value) : onbSports;
+    const btn = $("#nl-go"); btn.disabled = true; btn.textContent = "Envoi…";
+    try{
+      const j = await insc({action:"subscribe", prenom, email, sports, referral:val("nl-ref"), nl_sunday:chk("nl-sun"), nl_j2:chk("nl-j2"),
+        age_ok:chk("nl-age"), cgu:chk("nl-cgu"), hp: val("nl-web"), site: location.href.split("#")[0], ...prefsPayload()});
+      track("subscribe");
+      nl = {...(nl||{}), pending:true, prenom, email, nl_sunday:chk("nl-sun"), nl_j2:chk("nl-j2"), status:j.status}; saveNl();
+      if(e.target.dataset.onb==="1") location.hash = "#/demarrage/fin";
+      else $("#nl-box").innerHTML = j.status==="queued"
+        ? `<div class="card"><div class="big-emoji">✅</div><h2>Inscription enregistrée</h2><p>Les envois démarrent très bientôt : tu recevras un email à <b>${esc(email)}</b> pour confirmer ton adresse.</p></div>`
+        : `<div class="card"><h2>Regarde ta boîte mail</h2><p>${j.status==="manage_sent"?`Cette adresse est déjà inscrite : on t'a envoyé ton lien de gestion à <b>${esc(email)}</b>.`:`On vient d'envoyer un email à <b>${esc(email)}</b>. Clique sur le lien pour confirmer.`} Pense aux spams et à l'onglet Promotions.</p></div>`;
+    }catch(ex){ err.textContent = ex.message; btn.disabled = false; btn.textContent = "Recevoir ma newsletter"; }
+  }
+});
+document.addEventListener("click", async e=>{
+  if(e.target.id==="onb-done"){
+    lsSet(ONB_KEY, true); location.hash = "#/";
+    setTimeout(()=>{ if(!lsGet(TOUR_KEY,false) && Object.keys(state.fc).length) startTour(); }, 400);
+    return;
+  }
+  if(e.target.id==="nl-resend" && nl && nl.pending){
+    e.target.textContent = "Envoi…";
+    try{ await insc({action:"link", email:nl.email, site:location.href.split("#")[0]}); e.target.textContent = "Email renvoyé ✓"; }catch(err){ e.target.textContent = err.message; }
+    return;
+  }
+  if(e.target.id==="nl-link"){
+    const em = ($("#nl-link-email").value||"").trim(), msg = $("#nl-link-msg");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){ msg.textContent = "Adresse invalide."; return; }
+    msg.textContent = "Envoi…";
+    try{ await insc({action:"link", email:em, site:location.href.split("#")[0]}); msg.textContent = "Si cette adresse est inscrite, tu vas recevoir ton lien dans quelques instants."; }catch(err){ msg.textContent = err.message; }
+    return;
+  }
+  if(e.target.id==="nl-unsub" && nl && nl.token){
+    try{ const j = await insc({action:"unsubscribe", token:nl.token}); adoptRider(nl.token, j.rider); loadManage(); }catch(err){ alertBox(err.message); }
+    return;
+  }
+  if(e.target.id==="nl-save-prenom" && nl && nl.token){
+    const v = ($("#nl-new-prenom").value||"").trim(); if(!v) return;
+    try{ const j = await insc({action:"update", token:nl.token, prenom:v}); adoptRider(nl.token, j.rider); lsSet(PRENOM_KEY, v); renderTabs(route()); e.target.textContent = "Enregistré ✓"; }catch(err){ alertBox(err.message); }
+    return; }
+  if(e.target.id==="nl-forget"){ nl = null; lsSet(NL_KEY, null); render(false); return; }
+  if(e.target.id==="nl-delete" && nl && nl.token){
+    if(e.target.dataset.sure!=="1"){ e.target.dataset.sure = "1"; e.target.textContent = "Confirmer la suppression définitive"; return; }
+    try{ await insc({action:"delete", token:nl.token}); nl = null; lsSet(NL_KEY, null);
+      $("#nl-box").innerHTML = `<div class="card"><h2>C'est fait</h2><p>Tes données ont été supprimées de nos serveurs. Tes réglages restent sur cet appareil.</p></div>`; }
+    catch(err){ alertBox(err.message); }
+    return;
+  }
+});
+const alertBox = m => { const b = $("#nl-box"); if(b) b.insertAdjacentHTML("afterbegin", `<p class="err">${esc(m)}</p>`); };
+
+/* ================= Démarrage ================= */
+// première visite d'un utilisateur de la v0 : on présélectionne ses 3 premiers spots
+if(my==null && lsGet(LS_KEY, null)){ my = spots.slice(0,MAX_SPOTS).map(s=>s.id); saveMy(); }
+if(my && my.length && !lsGet(ONB_KEY,false) && lsGet(LS_KEY,null)) lsSet(ONB_KEY, true); // utilisateurs de la v0 : pas d'onboarding
+$("#btn-refresh").addEventListener("click", ()=>refresh(true));
+setInterval(()=>{ if(!document.hidden) refresh(false); }, REFRESH_MS);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refresh(false); });
+render(false);
+trackLaunch();
+refresh(true);
+if(lsGet(SYNC_KEY, false)) setTimeout(pushPrefs, 3000);
+
+</script>
+</body>
+</html>
